@@ -89,26 +89,39 @@ function BuyRow({ b, held }: { b: MarginBuy; held: boolean }) {
 }
 
 function InterestCard({ p }: { p: MarginPortfolio }) {
-  const rows = marginInterest(p).slice(0, 12)
+  const rows = marginInterest(p)
+  const years = [...new Set(rows.map(r => r.period.slice(0, 4)))]
   return (
     <div className="card">
       <div className="row-head">
         <h2>Interessi pagati</h2>
-        <Link to="/movimenti">Aggiungi o modifica</Link>
+        <Link to="/movimenti">Aggiungi a mano</Link>
       </div>
       {rows.length === 0 ? (
         <p className="muted">Nessun interesse registrato.</p>
       ) : (
-        <ul className="plain-list">
-          {rows.map(r => (
-            <li key={`${r.period}-${r.currency}-${r.id ?? ''}`}>
-              <span>{month(r.period)}</span>
-              <b className="neg">{money(-Math.abs(r.amount), r.currency)}</b>
-            </li>
-          ))}
-        </ul>
+        years.map((y, i) => {
+          const list = rows.filter(r => r.period.startsWith(y))
+          const totals = [...new Set(list.map(r => r.currency))].map(cur => money(-list.filter(r => r.currency === cur).reduce((t, r) => t + Math.abs(r.amount), 0), cur))
+          return (
+            <details key={y} className="interest-year" open={i === 0}>
+              <summary>
+                <span>{y}</span>
+                <b className="neg">{totals.join(' + ')}</b>
+              </summary>
+              <ul className="plain-list">
+                {list.map(r => (
+                  <li key={`${r.period}-${r.currency}-${r.id ?? ''}`}>
+                    <span>{month(r.period)}</span>
+                    <b className="neg">{money(-Math.abs(r.amount), r.currency)}</b>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )
+        })
       )}
-      <p className="muted small">Ultimi 12 mesi con addebiti. Arrivano da soli con la sincronizzazione IBKR.</p>
+      <p className="muted small">Mese per mese, come li addebita IBKR: arrivano da soli con la sincronizzazione.</p>
     </div>
   )
 }

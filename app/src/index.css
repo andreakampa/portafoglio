@@ -881,3 +881,5 @@ button.div-dot { cursor: pointer; font: inherit; color: inherit; }
   .margin-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
 .margin-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.interest-year summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; font-weight: 600; padding: 8px 0; }
+.interest-year + .interest-year { border-top: 1px solid var(--border); }
