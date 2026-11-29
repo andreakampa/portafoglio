@@ -69,12 +69,17 @@ export function parseYahoo(json: YahooChart): Quote | null {
       : last.t < reg.start && (!pre?.start || last.t >= pre.start) ? 'pre' : null
     if (kind) ext = { kind, price: Number(last.c.toPrecision(6)), pct: ((last.c - price) / price) * 100 }
   }
+  // Futures alla riapertura (domenica sera, ogni sera dopo la pausa): Yahoo a volte lascia per un po' in
+  // regularMarketPrice il prezzo della chiusura precedente, mentre le barre da 5 minuti sono già nuove.
+  // Se l'ultima barra della seduta è più recente del prezzo «ufficiale», vale quella.
+  const regTime = Number(m.regularMarketTime) || 0
+  const fresh = !ext && regTime > 0 && last?.t !== undefined && last.t > regTime ? last : null
   return {
     symbol: m.symbol,
-    price,
+    price: fresh ? Number(fresh.c.toPrecision(6)) : price,
     previousClose: Number(m.previousClose ?? m.chartPreviousClose) || null,
     currency: (m.currency || 'EUR').toUpperCase(),
-    time: (m.regularMarketTime ?? 0) * 1000,
+    time: (fresh?.t ?? regTime) * 1000,
     low52: Number(m.fiftyTwoWeekLow) || null,
     high52: Number(m.fiftyTwoWeekHigh) || null,
     spark: downsample(points.filter(p => inRegular(p.t)).map(p => p.c)).map(x => Number(x.toPrecision(6))),

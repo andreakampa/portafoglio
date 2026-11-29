@@ -95,3 +95,28 @@ export function openingSentiment(changes: (number | null)[]): { key: 'pos' | 'ne
   if (avg < -0.3) return { key: 'neg', label: 'negativo', avg }
   return { key: 'flat', label: 'neutro', avg }
 }
+
+/** Il mercato dei futures CME è aperto? Domenica 18:00 – venerdì 17:00 (ora di New York), con la pausa 17:00–18:00. */
+export function futuresOpen(d: Date): boolean {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d)
+  const get = (t: string) => parts.find(p => p.type === t)?.value ?? ''
+  const day = get('weekday')
+  const min = Number(get('hour')) * 60 + Number(get('minute'))
+  if (day === 'Sat') return false
+  if (day === 'Sun') return min >= 18 * 60
+  if (day === 'Fri') return min < 17 * 60
+  return min < 17 * 60 || min >= 18 * 60
+}
+
+/** Yahoo dà i futures con circa 10 minuti di ritardo: oltre 20 minuti a mercato aperto il prezzo è fermo. */
+export const FUTURES_STALE_MS = 20 * 60 * 1000
+
+/**
+ * Prezzo del future fermo: mercato aperto ma l'ultimo prezzo è più vecchio di 20 minuti (succede alla riapertura,
+ * la domenica sera e dopo la pausa delle 17, quando Yahoo non ha ancora i nuovi prezzi).
+ * In quel caso lo «0,00%» non è una variazione vera: meglio dirlo e non contarlo nel sentiment.
+ */
+export function futureStale(quoteTimeMs: number, now: Date): boolean {
+  if (!quoteTimeMs || !futuresOpen(now)) return false
+  return now.getTime() - quoteTimeMs > FUTURES_STALE_MS
+}
