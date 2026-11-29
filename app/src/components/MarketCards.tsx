@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { BENCHMARKS, useHistory } from '../data/useHistory'
 import { indexReturn, rebase } from '../domain/engine/history'
 import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, VIX_ALERT, VIX_BANDS, VIX_EXTREME, dayChange, formatTilePrice, openingSentiment, usMarketPhase, vixStatus, type MarketTile, type UsPhase } from '../domain/market'
@@ -225,7 +226,7 @@ function rangeStart(r: Range, today: string, first: string): string {
 /**
  * Andamento del portafoglio con due viste, come su Interactive Brokers:
  * Valore (euro, con capitale investito) e Performance (% time-weighted, con S&P 500 e Nasdaq 100 a scelta).
- * Nei conti con margine la vista Valore toglie il prestito: patrimonio netto e soldi tuoi; i totali col prestito sono a scelta.
+ * Nei conti con margine la vista Valore toglie il prestito: patrimonio netto e soldi tuoi; la fascia del prestito è a scelta.
  * Vista e linee accese restano salvate su Firebase (`settings/historyChart`).
  */
 export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
@@ -259,22 +260,14 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const hasMargin = !!h.debt && [...h.debt.values()].some(v => v > 0)
   const toggles = TOGGLES.filter(t => t.view === view && (t.key !== 'margin' || hasMargin))
   const labelOf = (key: ToggleKey, label: string) => (hasMargin && key === 'invested' ? 'Soldi tuoi' : label)
-  const colorOf = (key: ToggleKey) => (key === 'gspc' ? 'var(--series-2)' : key === 'ndx' ? 'var(--series-3)' : key === 'margin' ? 'var(--warn)' : 'var(--muted)')
-  const showGross = hasMargin && prefs.show.margin
-  const bands: Band[] = view === 'value' && showGross ? [{ key: 'b', name: 'Prestito IBKR', color: 'var(--neg)', upper: data.value.points, lower: data.net.points }] : []
+  const colorOf = (key: ToggleKey) => (key === 'gspc' ? 'var(--series-2)' : key === 'ndx' ? 'var(--series-3)' : key === 'margin' ? 'var(--neg)' : 'var(--muted)')
+  const showDebt = hasMargin && prefs.show.margin
+  // Il prestito è una fascia sopra il patrimonio netto: blu + rosso = valore dei titoli, senza altre linee.
+  const bands: Band[] = view === 'value' && showDebt ? [{ key: 'b', name: 'Prestito IBKR', color: 'var(--neg)', upper: data.value.points, lower: data.net.points }] : []
   const series: LineSeries[] =
     view === 'value'
       ? hasMargin
-        ? [
-            data.net,
-            ...(prefs.show.invested ? [data.own] : []),
-            ...(showGross
-              ? [
-                  { ...data.value, key: 'vg', name: 'Valore dei titoli', color: 'var(--warn)', area: false },
-                  { ...data.invested, key: 'ig', name: 'Spesi in titoli (tutto)', color: 'var(--warn)', dashed: 'dots' as const },
-                ]
-              : []),
-          ]
+        ? [data.net, ...(prefs.show.invested ? [data.own] : [])]
         : [data.value, ...(prefs.show.invested ? [data.invested] : [])]
       : [
           data.perf,
@@ -288,7 +281,6 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const gain = lastValue !== undefined && lastInvested !== undefined ? lastValue - lastInvested : undefined
   const lastDebt = data.debt.at(-1) ?? 0
   const lastNet = data.net.points.at(-1)?.v
-  const lastOwn = data.own.points.at(-1)?.v
   const lastPerf = data.perf.points.at(-1)?.v
   const benchLast = TOGGLES.filter(t => t.symbol).map(t => ({ name: `${t.label} (in €)`, v: data.bench[t.symbol!]?.at(-1)?.v }))
 
@@ -325,11 +317,9 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
               </>
             )}
           </p>
-          {view === 'value' && hasMargin && lastValue !== undefined && lastInvested !== undefined && (
+          {view === 'value' && hasMargin && lastValue !== undefined && (
             <p className="chart-breakdown small">
-              Titoli {eur(lastValue)} − prestito IBKR {eur(lastDebt)} = patrimonio netto <b>{eur(lastNet)}</b>
-              <br />
-              Soldi tuoi: {eur(lastInvested)} spesi in titoli − {eur(lastDebt)} pagati col prestito = <b>{eur(lastOwn)}</b>
+              Titoli {eur(lastValue)} − prestito IBKR {eur(lastDebt)} = patrimonio netto <b>{eur(lastNet)}</b> · <Link to="/margine">Dettagli del prestito</Link>
             </p>
           )}
           <div className="chart-toggles" role="group" aria-label={view === 'value' ? 'Linee da mostrare' : 'Indici da confrontare'}>
@@ -355,7 +345,7 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
           )}
           <p className="muted small">
             {view === 'value' && hasMargin
-              ? `Patrimonio netto: quello che ti resterebbe vendendo tutto e restituendo il prestito a IBKR. Soldi tuoi: quanto hai messo tu, cioè acquisti meno vendite, tolta la parte pagata col prestito.${showGross ? ' In giallo i totali con il prestito: la fascia rossa in mezzo è il debito sul margine giorno per giorno.' : ''} Prestito dalla sincronizzazione IBKR. `
+              ? `Blu, patrimonio netto: quello che ti resterebbe vendendo tutto e restituendo il prestito a IBKR. Grigia, soldi tuoi: quanto hai messo di tasca tua. Se la blu sta sotto la grigia sei in perdita.${showDebt ? ' Fascia rossa: il prestito IBKR giorno per giorno; blu più rosso è il valore dei titoli.' : ''} `
               : view === 'value'
               ? 'Valore: quanto vale il portafoglio ogni giorno (sale anche quando aggiungi soldi). '
               : 'Performance: rendimento "time-weighted", acquisti, vendite e trasferimenti non contano come guadagni. Indici convertiti in euro. '}

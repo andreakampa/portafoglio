@@ -26,6 +26,6 @@ describe('preferenze del grafico Andamento', () => {
     expect(toggleLine(p, 'gspc').show.gspc).toBe(true)
     expect(setView(p, 'perf')).toEqual({ view: 'perf', show: p.show })
     expect(DEFAULT_PREFS.show.gspc).toBe(true)
-    expect(DEFAULT_PREFS.show.margin).toBe(false) // i totali col prestito partono spenti
+    expect(DEFAULT_PREFS.show.margin).toBe(false) // la fascia del prestito parte spenta
   })
 })
