@@ -237,6 +237,28 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const points = useMemo(() => h.history?.points ?? [], [h.history])
   const from = points.length ? rangeStart(range, today, points[0]!.date) : today
   const view = prefs.view
+  // Schermo intero: il grafico prende tutta l'altezza rimasta sotto i comandi.
+  const [full, setFull] = useState(false)
+  const chartBox = useRef<HTMLDivElement>(null)
+  const [fullH, setFullH] = useState(400)
+  useEffect(() => {
+    if (!full) return
+    const fit = () => {
+      const top = chartBox.current?.getBoundingClientRect().top ?? 300
+      setFullH(Math.max(240, Math.round(window.innerHeight - top - 90)))
+    }
+    fit()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false) }
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('resize', fit)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = overflow
+      window.removeEventListener('resize', fit)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [full, view, prefs.show])
 
   const data = useMemo(() => {
     const inRange = points.filter(p => p.date >= from)
@@ -285,12 +307,17 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const benchLast = TOGGLES.filter(t => t.symbol).map(t => ({ name: `${t.label} (in €)`, v: data.bench[t.symbol!]?.at(-1)?.v }))
 
   return (
-    <div className="card">
+    <div className={`card${full ? ' chart-full' : ''}`} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? 'Andamento a schermo intero' : undefined}>
       <div className="chart-head">
         <h2>Andamento</h2>
-        <div className="seg" role="group" aria-label="Vista del grafico">
-          <button type="button" aria-pressed={view === 'value'} onClick={() => savePrefs(setView(prefs, 'value'))}>Valore</button>
-          <button type="button" aria-pressed={view === 'perf'} onClick={() => savePrefs(setView(prefs, 'perf'))}>Performance</button>
+        <div className="chart-head-actions">
+          <div className="seg" role="group" aria-label="Vista del grafico">
+            <button type="button" aria-pressed={view === 'value'} onClick={() => savePrefs(setView(prefs, 'value'))}>Valore</button>
+            <button type="button" aria-pressed={view === 'perf'} onClick={() => savePrefs(setView(prefs, 'perf'))}>Performance</button>
+          </div>
+          <button type="button" className="btn btn-ghost chart-full-btn" onClick={() => setFull(!full)} aria-label={full ? 'Chiudi schermo intero' : 'Grafico a schermo intero'} title={full ? 'Chiudi (Esc)' : 'Schermo intero'}>
+            {full ? '✕' : '⛶'}
+          </button>
         </div>
       </div>
       <div className="pills" role="tablist" aria-label="Periodo">
@@ -338,11 +365,14 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
               </button>
             ))}
           </div>
-          {view === 'value' ? (
-            <LineChart series={series} bands={bands} format={v => eur(v)} tickFormat={eur0} label={hasMargin ? 'Patrimonio netto del portafoglio nel tempo' : 'Valore del portafoglio nel tempo'} />
-          ) : (
-            <LineChart series={series} format={v => pct(v)} tickFormat={v => `${Math.round(v)}%`} zero label="Performance percentuale del portafoglio a confronto con gli indici scelti" />
-          )}
+          <div ref={chartBox}>
+            {view === 'value' ? (
+              <LineChart series={series} bands={bands} height={full ? fullH : undefined} format={v => eur(v)} tickFormat={eur0} label={hasMargin ? 'Patrimonio netto del portafoglio nel tempo' : 'Valore del portafoglio nel tempo'} />
+            ) : (
+              <LineChart series={series} height={full ? fullH : undefined} format={v => pct(v)} tickFormat={v => `${Math.round(v)}%`} zero label="Performance percentuale del portafoglio a confronto con gli indici scelti" />
+            )}
+          </div>
+          {!full && <>
           <p className="muted small">
             {view === 'value' && hasMargin
               ? `Blu, patrimonio netto: quello che ti resterebbe vendendo tutto e restituendo il prestito a IBKR. Grigia, soldi tuoi: quanto hai messo di tasca tua. Se la blu sta sotto la grigia sei in perdita.${showDebt ? ' Fascia rossa: il prestito IBKR giorno per giorno; blu più rosso è il valore dei titoli.' : ''} `
@@ -366,6 +396,7 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
               </tbody>
             </table>
           </details>
+          </>}
         </>
       )}
     </div>
