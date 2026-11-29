@@ -71,6 +71,9 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     o 🌇 (sera) con la variazione del future (Yahoo non dà il pre-mercato degli indici); festività USA non considerate.
     Futures: ES, NQ, YM, RTY con sentiment di apertura (media oltre ±0,30%). Tutto da Yahoo via proxy, logica in `domain/market.ts`.
   - **Note:** idee, prossime mosse, titoli da monitorare ed eventi con data, sincronizzate tra dispositivi.
+  - **Dividendi (29/11/2026, menu Dividendi; anche dal riquadro Dividendi di Posizioni):** tutti i dividendi del portafoglio come nel sito vecchio:
+    filtro per anno e titolo, totali (lordo, ritenute, imposta 26%, netto), barre per mese o per anno, somma per titolo, lista completa e CSV.
+    Veri dai movimenti di cassa IBKR, altrimenti stima Yahoo (`domain/dividendList.ts`, `pages/Dividends.tsx`).
 - **Nuovo motore** (`app/src/domain/engine/`; 123 test in tutto il progetto). Applica le regole di [regole-fiscali.md](regole-fiscali.md):
   - costo medio in amministrato, LIFO in dichiarativo;
   - short inclusi nel cassetto;

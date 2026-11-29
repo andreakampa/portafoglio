@@ -44,3 +44,6 @@ export const IconChat = () => (
 export const IconMore = () => (
   <svg {...base}><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg>
 )
+export const IconDividends = () => (
+  <svg {...base}><circle cx="12" cy="12" r="8.5" /><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2.1 0 2.9 5.8 1.4 5.8 4.2 0 1.3-1.3 2.1-3 2.1-1.3 0-2.4-.5-2.9-1.5" /><path d="M12 6v1.8" /><path d="M12 16.2V18" /></svg>
+)
