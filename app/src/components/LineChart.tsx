@@ -78,7 +78,8 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   const dates = [...new Set(visible.flatMap(s => s.points.map(p => p.date)))].sort()
   if (!dates.length) return <div ref={box} className="muted small">Nessun dato nel periodo.</div>
 
-  const values = visible.flatMap(s => s.points.map(p => p.v)).concat(zero ? [0] : [])
+  // Anche le fasce contano per la scala: senza, il bordo alto della fascia uscirebbe dal grafico.
+  const values = visible.flatMap(s => s.points.map(p => p.v)).concat(bands.flatMap(b => b.upper.concat(b.lower).map(p => p.v)), zero ? [0] : [])
   let min = Math.min(...values)
   let max = Math.max(...values)
   if (max - min < 1e-9) {
