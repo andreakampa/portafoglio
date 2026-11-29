@@ -3,9 +3,9 @@ import { Link } from 'react-router'
 import { MarginCard } from '../components/MarginCard'
 import { PortfolioPicker } from '../components/PortfolioPicker'
 import { useComputedPortfolio } from '../data/useComputedPortfolio'
-import { marginBuys, type MarginBuy, type MarginPortfolio } from '../domain/engine/margin'
+import { interestByMonth, marginBuys, type InterestMonth, type MarginBuy, type MarginPortfolio } from '../domain/engine/margin'
 import { buildMovements, marginInterest } from '../domain/engine/movements'
-import { money, qty } from '../lib/format'
+import { eur, money, qty } from '../lib/format'
 
 const fmtDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('it-IT')
 const month = (p: string) => new Date(p + '-15').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
@@ -34,7 +34,7 @@ export function Margin() {
       <MarginCard c={c} />
       <div className="margin-cols">
         <MarginBuysCard c={c} />
-        <InterestCard p={p} />
+        <InterestCard p={p} fx={c.latestFx} />
       </div>
     </section>
   )
@@ -88,32 +88,36 @@ function BuyRow({ b, held }: { b: MarginBuy; held: boolean }) {
   )
 }
 
-function InterestCard({ p }: { p: MarginPortfolio }) {
-  const rows = marginInterest(p)
-  const years = [...new Set(rows.map(r => r.period.slice(0, 4)))]
+function InterestCard({ p, fx }: { p: MarginPortfolio; fx: Record<string, number> }) {
+  const months = interestByMonth(marginInterest(p), fx)
+  const years = [...new Set(months.map(m => m.period.slice(0, 4)))]
+  const detail = (m: InterestMonth) => (m.parts.length === 1 && m.parts[0]!.currency === 'EUR' ? null : m.parts.map(x => money(x.amount, x.currency)).join(' + '))
   return (
     <div className="card">
       <div className="row-head">
         <h2>Interessi pagati</h2>
         <Link to="/movimenti">Aggiungi a mano</Link>
       </div>
-      {rows.length === 0 ? (
+      {months.length === 0 ? (
         <p className="muted">Nessun interesse registrato.</p>
       ) : (
         years.map((y, i) => {
-          const list = rows.filter(r => r.period.startsWith(y))
-          const totals = [...new Set(list.map(r => r.currency))].map(cur => money(-list.filter(r => r.currency === cur).reduce((t, r) => t + Math.abs(r.amount), 0), cur))
+          const list = months.filter(m => m.period.startsWith(y))
+          const total = list.some(m => m.eur === null) ? null : list.reduce((t, m) => t + m.eur!, 0)
           return (
             <details key={y} className="interest-year" open={i === 0}>
               <summary>
                 <span>{y}</span>
-                <b className="neg">{totals.join(' + ')}</b>
+                <b className="neg">{total === null ? 'cambio mancante' : eur(-total)}</b>
               </summary>
               <ul className="plain-list">
-                {list.map(r => (
-                  <li key={`${r.period}-${r.currency}-${r.id ?? ''}`}>
-                    <span>{month(r.period)}</span>
-                    <b className="neg">{money(-Math.abs(r.amount), r.currency)}</b>
+                {list.map(m => (
+                  <li key={m.period}>
+                    <span>
+                      {month(m.period)}
+                      {detail(m) && <><br /><small className="muted">{detail(m)}</small></>}
+                    </span>
+                    <b className="neg">{m.eur === null ? detail(m) : eur(-m.eur)}</b>
                   </li>
                 ))}
               </ul>
@@ -121,7 +125,7 @@ function InterestCard({ p }: { p: MarginPortfolio }) {
           )
         })
       )}
-      <p className="muted small">Mese per mese, come li addebita IBKR: arrivano da soli con la sincronizzazione.</p>
+      <p className="muted small">Un mese per riga, in euro al cambio di oggi; sotto, gli importi addebitati da IBKR in ogni valuta.</p>
     </div>
   )
 }
