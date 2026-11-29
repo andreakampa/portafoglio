@@ -15,7 +15,7 @@ const x = (v: number | null) => (v === null ? '—' : `${v.toFixed(2).replace('.
 
 /**
  * Margine usato, leva e interessi del conto IBKR, con avviso se la leva supera la soglia scelta. Non compare senza dati di margine.
- * compact (Panoramica): solo i numeri e a quale calo scatta la margin call; soglia e simulazione restano in Posizioni.
+ * compact (Panoramica, Posizioni): solo i numeri e a quale calo scatta la margin call; soglia e simulazione sono nella pagina Margine.
  */
 export function MarginCard({ c, compact = false }: { c: Ready; compact?: boolean }) {
   const [max, setMax] = useMaxLeverage()
@@ -32,7 +32,7 @@ export function MarginCard({ c, compact = false }: { c: Ready; compact?: boolean
       <div className={`card margin-compact${tone}`} role={alert === 'over' ? 'alert' : undefined}>
         <div className="row-head">
           <h2>Margine</h2>
-          <Link to="/posizioni">Simula e imposta</Link>
+          <Link to="/margine">Dettagli e simulazione</Link>
         </div>
         {alert === 'over' && <p className="small"><b>Leva sopra la soglia</b> di {x(max)}.</p>}
         {alert === 'near' && <p className="small"><b>Leva vicina</b> al massimo di {x(max)}.</p>}
@@ -93,16 +93,16 @@ function LeverageForm({ max, onSave }: { max: number | null; onSave: (v: number 
   }
   return (
     <form
-      className="inline"
+      className="inline margin-form"
       onSubmit={e => {
         e.preventDefault()
         if (text.trim() && parseLeverage(text) === null) return setError('Scrivi un numero da 1 in su, per esempio 1,3.')
         save(parseLeverage(text))
       }}
     >
-      <label>
+      <label className="inline">
         Leva massima
-        <input type="text" inputMode="decimal" placeholder="es. 1,3" value={text} onChange={e => setText(e.target.value)} style={{ width: '5em', marginLeft: 8 }} />
+        <input type="text" inputMode="decimal" placeholder="es. 1,3" value={text} onChange={e => setText(e.target.value)} style={{ width: '5em' }} />
       </label>
       <button type="submit" className="btn btn-ghost">Salva</button>
       {max !== null && <button type="button" className="linklike" onClick={() => save(null)}>Togli</button>}

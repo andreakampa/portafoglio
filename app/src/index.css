@@ -872,3 +872,12 @@ button.div-dot { cursor: pointer; font: inherit; color: inherit; }
 .margin-compact { display: grid; gap: 10px; }
 .margin-compact h2, .margin-compact p { margin: 0; }
 .margin-compact .kpi { padding: 10px 12px; }
+
+/* Pagina Margine: su pc la simulazione sta su due colonne (comandi e numeri | grafico), acquisti e interessi affiancati. */
+.stress-body, .stress-main { display: grid; gap: 12px; min-width: 0; }
+.margin-cols { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1100px) {
+  .stress-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .margin-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
+.margin-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

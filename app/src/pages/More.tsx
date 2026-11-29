@@ -1,8 +1,9 @@
 import { Link } from 'react-router'
-import { IconChat, IconMovements, IconNotes, IconSettings, IconSimulator, IconTax, IconWatch } from '../layout/icons'
+import { IconChat, IconMargin, IconMovements, IconNotes, IconSettings, IconSimulator, IconTax, IconWatch } from '../layout/icons'
 
 const ITEMS = [
   { to: '/movimenti', label: 'Movimenti', hint: 'acquisti, vendite, cassa, PAC', icon: IconMovements },
+  { to: '/margine', label: 'Margine', hint: 'leva, simulazione di un calo, interessi', icon: IconMargin },
   { to: '/simulatore', label: 'Simulatore', hint: 'prova prima di comprare o vendere', icon: IconSimulator },
   { to: '/watchlist', label: 'Watchlist', hint: 'titoli da seguire e avvisi', icon: IconWatch },
   { to: '/assistente', label: 'Assistente', hint: 'domande sul portafoglio', icon: IconChat },
