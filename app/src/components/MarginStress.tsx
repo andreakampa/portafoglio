@@ -49,6 +49,8 @@ export function MarginStress({ m }: { m: MarginSummary }) {
   return (
     <section className="stress" aria-labelledby="stress-title">
       <h3 id="stress-title">Se il portafoglio cambia di…</h3>
+      <div className="stress-body">
+      <div className="stress-main">
       <div className="stress-ctrl">
         <input
           type="range"
@@ -102,7 +104,9 @@ export function MarginStress({ m }: { m: MarginSummary }) {
         />
       </div>
 
+      </div>
       <StressChart base={base} change={change} call={call} />
+      </div>
 
       <MaintForm key={String(saved)} saved={saved} onSave={setSaved} />
       <p className="muted small">

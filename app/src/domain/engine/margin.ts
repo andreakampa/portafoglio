@@ -2,7 +2,7 @@
 // Il margine è il saldo di cassa negativo (ogni vendita lo riduce): non lo si attribuisce ai singoli titoli.
 
 import type { MarginDayRow, MarginStatus } from '../ibkr/sync.ts'
-import type { MarginInterestRow } from './movements.ts'
+import type { MarginInterestRow, Movement } from './movements.ts'
 import type { RawPortfolio } from './portfolio.ts'
 import type { PositionRow } from './valuation.ts'
 
@@ -235,4 +235,25 @@ function statusDebtEur(st: MarginStatus): number | null {
   if (st.baseCash != null && Number.isFinite(st.baseCash)) return round(Math.max(0, -st.baseCash))
   if (st.balances.every(b => b.currency === 'EUR')) return round(Math.max(0, -st.balances.reduce((s, b) => s + b.endingCash, 0)))
   return null
+}
+
+export interface MarginBuy {
+  movement: Movement
+  /** Parte finanziata scritta a mano sul movimento (sito vecchio), nella valuta del titolo. 0 se non indicata. */
+  manual: number
+  /** Debito del conto quel giorno, dallo storico IBKR; null se il giorno è prima dello storico. */
+  day: MarginOnDate | null
+}
+
+/**
+ * Acquisti fatti a margine, dal più recente: quelli con la parte a margine scritta a mano
+ * e quelli fatti mentre il conto IBKR era a debito. IBKR presta sul conto intero, non sul singolo titolo:
+ * è il modo più onesto di dire "questi li ho comprati usando il margine".
+ */
+export function marginBuys(p: MarginPortfolio, movements: Movement[]): MarginBuy[] {
+  return movements
+    .filter(m => m.kind === 'buy')
+    .map(m => ({ movement: m, manual: m.marginAmount, day: marginOnDate(p, m.date) }))
+    .filter(b => b.manual > 0 || (b.day?.debts.length ?? 0) > 0)
+    .sort((a, b) => b.movement.date.localeCompare(a.movement.date))
 }

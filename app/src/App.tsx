@@ -1,3 +1,4 @@
+import { Margin } from './pages/Margin'
 import { createHashRouter, RouterProvider } from 'react-router'
 import { AuthProvider } from './auth/AuthContext'
 import { CryptoGate } from './auth/CryptoGate'
@@ -26,6 +27,7 @@ const router = createHashRouter([
       { index: true, element: <Overview /> },
       { path: 'posizioni', element: <Positions /> },
       { path: 'movimenti', element: <Movements /> },
+      { path: 'margine', element: <Margin /> },
       { path: 'simulatore', element: <Simulator /> },
       { path: 'fiscale', element: <Fiscal /> },
       { path: 'dividendi', element: <Dividends /> },

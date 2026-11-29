@@ -5,7 +5,7 @@ import { PacRunner } from '../components/PacRunner'
 import { CartFab } from '../components/SimCart'
 import { Toaster } from '../components/Toaster'
 import { usingEmulator } from '../lib/firebase'
-import { IconChat, IconDividends, IconHome, IconMore, IconMovements, IconNotes, IconPositions, IconSettings, IconSimulator, IconTax, IconWatch } from './icons'
+import { IconChat, IconDividends, IconHome, IconMargin, IconMore, IconMovements, IconNotes, IconPositions, IconSettings, IconSimulator, IconTax, IconWatch } from './icons'
 
 type Item = { to: string; label: string; icon: () => React.JSX.Element; end?: boolean }
 
@@ -15,6 +15,7 @@ const GROUPS: Item[][] = [
     { to: '/', label: 'Panoramica', icon: IconHome, end: true },
     { to: '/posizioni', label: 'Posizioni', icon: IconPositions },
     { to: '/movimenti', label: 'Movimenti', icon: IconMovements },
+    { to: '/margine', label: 'Margine', icon: IconMargin },
     { to: '/fiscale', label: 'Fiscale', icon: IconTax },
     { to: '/dividendi', label: 'Dividendi', icon: IconDividends },
   ],
@@ -28,7 +29,7 @@ const GROUPS: Item[][] = [
 ]
 
 /** Pagine che sul telefono stanno sotto "Altro": la voce resta evidenziata quando sei lì. */
-const UNDER_MORE = ['/altro', '/dividendi', '/movimenti', '/simulatore', '/watchlist', '/assistente', '/note', '/impostazioni']
+const UNDER_MORE = ['/altro', '/dividendi', '/movimenti', '/margine', '/simulatore', '/watchlist', '/assistente', '/note', '/impostazioni']
 
 // Telefono: barra in basso con 5 voci e il "+" al centro. PC (da 900px): barra laterale. Il CSS decide quale mostrare.
 export function AppShell() {
