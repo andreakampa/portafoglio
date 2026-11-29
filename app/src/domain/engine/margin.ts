@@ -257,3 +257,34 @@ export function marginBuys(p: MarginPortfolio, movements: Movement[]): MarginBuy
     .filter(b => b.manual > 0 || (b.day?.debts.length ?? 0) > 0)
     .sort((a, b) => b.movement.date.localeCompare(a.movement.date))
 }
+
+export interface InterestMonth {
+  period: string // YYYY-MM
+  /** Totale del mese in euro al cambio di oggi; null se manca il cambio di una valuta. */
+  eur: number | null
+  /** Importi addebitati per valuta (positivi), come li registra IBKR. */
+  parts: { currency: string; amount: number }[]
+}
+
+/** Interessi di margine raggruppati per mese, dal più recente: una riga per mese con il totale in euro. */
+export function interestByMonth(rows: MarginInterestRow[], latestFx: Record<string, number>): InterestMonth[] {
+  const byMonth = new Map<string, Map<string, number>>()
+  for (const r of rows) {
+    if (!r?.period) continue
+    const cur = (r.currency || 'EUR').toUpperCase()
+    const m = byMonth.get(r.period) ?? new Map<string, number>()
+    m.set(cur, (m.get(cur) ?? 0) + Math.abs(Number(r.amount) || 0))
+    byMonth.set(r.period, m)
+  }
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([period, m]) => {
+      const parts = [...m.entries()].map(([currency, amount]) => ({ currency, amount: round(amount) })).sort((a, b) => b.amount - a.amount)
+      let eur: number | null = 0
+      for (const p of parts) {
+        const rate = p.currency === 'EUR' ? 1 : latestFx[p.currency]
+        eur = eur === null || !rate ? null : eur + p.amount / rate
+      }
+      return { period, eur: eur === null ? null : round(eur), parts }
+    })
+}

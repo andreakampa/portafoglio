@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { leverageAlert, marginBuys, marginDebtByDate, marginOnDate, summarizeMargin, type MarginPortfolio } from './margin'
+import { interestByMonth, leverageAlert, marginBuys, marginDebtByDate, marginOnDate, summarizeMargin, type MarginPortfolio } from './margin'
 import type { PositionRow } from './valuation'
 import type { Movement } from './movements'
 
@@ -159,5 +159,24 @@ describe('marginBuys', () => {
     expect(out[0]!.day!.debts[0]!.principal).toBe(-5000)
     expect(out[1]!.manual).toBe(40)
     expect(out[1]!.day).toBeNull()
+  })
+})
+
+describe('interestByMonth', () => {
+  it('una riga per mese con il totale in euro e il dettaglio per valuta', () => {
+    const rows = [
+      { period: '2026-10', currency: 'EUR', amount: 1.35 },
+      { period: '2026-10', currency: 'CAD', amount: 2.17 },
+      { period: '2026-10', currency: 'USD', amount: 51.85 },
+      { period: '2026-09', currency: 'usd', amount: -12.43 },
+    ]
+    const out = interestByMonth(rows, { USD: 1.1, CAD: 1.5 })
+    expect(out.map(m => m.period)).toEqual(['2026-10', '2026-09'])
+    expect(out[0]!.parts.map(p => p.currency)).toEqual(['USD', 'CAD', 'EUR'])
+    expect(out[0]!.eur).toBeCloseTo(1.35 + 2.17 / 1.5 + 51.85 / 1.1, 2)
+    expect(out[1]!.eur).toBeCloseTo(12.43 / 1.1, 2)
+  })
+  it('senza cambio il totale in euro non si inventa', () => {
+    expect(interestByMonth([{ period: '2026-10', currency: 'CAD', amount: 2 }], {})[0]!.eur).toBeNull()
   })
 })
