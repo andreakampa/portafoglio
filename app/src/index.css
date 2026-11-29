@@ -901,3 +901,12 @@ button.div-bar-col:hover { background: var(--surface-2); }
 .div-titles .linklike { min-width: 0; }
 .div-titles .num { white-space: nowrap; }
 @media (max-width: 600px) { .div-bars.many .div-bar-value { visibility: hidden; } .div-bars { height: 140px; gap: 3px; } }
+
+/* Grafico Andamento: schermo intero e ingrandimento di un tratto */
+.chart-head-actions { display: flex; align-items: center; gap: 8px; }
+.chart-full-btn { min-width: 40px; min-height: 36px; padding: 0 10px; font-size: 1.05rem; line-height: 1; }
+.chart-full { position: fixed; inset: 0; display: block; z-index: 100; margin: 0; border-radius: 0; overflow: auto; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.chart svg.dragging { cursor: col-resize; user-select: none; }
+.chart-select { fill: var(--series-1); fill-opacity: .15; stroke: var(--series-1); stroke-opacity: .5; }
+.chart-zoom { margin: 4px 0 0; }
+.chart-zoom-reset { color: var(--series-1); text-decoration: underline; font-weight: 600; }

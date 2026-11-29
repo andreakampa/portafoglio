@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { pinchRange, selectRange, type ZoomRange } from '../lib/chartZoom'
 
 export interface LineSeries {
   key: string
@@ -33,6 +34,9 @@ interface Props {
   bands?: Band[]
 }
 
+// Schermo touch (telefono, tablet): cambia solo il suggerimento su come ingrandire.
+const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+
 const fmtDay = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: '2-digit' })
 
 /** Valore della serie nel giorno indicato o nell'ultimo prima (le serie non hanno tutte gli stessi giorni). */
@@ -50,15 +54,24 @@ function valueAt(points: LineSeries['points'], date: string): number | undefined
   return ans
 }
 
-/** Grafico a linee in SVG: griglia leggera, etichette a fine linea, legenda e lettura con il mirino al passaggio del dito/mouse. */
-export function LineChart({ series, format, tickFormat = format, height = 220, zero = false, label, bands = [] }: Props) {
+/**
+ * Grafico a linee in SVG: griglia leggera, etichette a fine linea, legenda e lettura con il mirino al passaggio del dito/mouse.
+ * Ingrandimento di un tratto: col mouse si trascina sul grafico, sul telefono si allargano due dita; doppio clic o "Mostra tutto" per tornare.
+ */
+export function LineChart({ series, format, tickFormat = format, height = 220, zero = false, label, bands: allBands = [] }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
   const [hover, setHover] = useState<number | null>(null)
+  // Tratto ingrandito, salvato come date (restano giuste anche se arrivano dati nuovi).
+  // Legato al periodo: cambiando periodo si riparte da tutto il grafico.
+  const [zoomState, setZoomState] = useState<{ period: string; range: [string, string] } | null>(null)
+  const [drag, setDrag] = useState<[number, number] | null>(null)
+  const pointers = useRef(new Map<number, number>())
+  const pinch = useRef<{ dist: number; anchor: number; start: ZoomRange } | null>(null)
   // Altezza massima vista della legenda: mentre si leggono i valori va a capo, e il grafico non deve saltare a ogni passaggio.
   const legend = useRef<HTMLUListElement>(null)
   const [legendH, setLegendH] = useState(0)
-  const legendKey = series.map(s => s.key).concat(bands.map(b => b.key)).join('|')
+  const legendKey = series.map(s => s.key).concat(allBands.map(b => b.key)).join('|')
 
   useEffect(() => setLegendH(0), [legendKey, width])
   useEffect(() => {
@@ -74,9 +87,22 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
     return () => ro.disconnect()
   }, [])
 
-  const visible = series.filter(s => s.points.length)
-  const dates = [...new Set(visible.flatMap(s => s.points.map(p => p.date)))].sort()
-  if (!dates.length) return <div ref={box} className="muted small">Nessun dato nel periodo.</div>
+  const all = series.filter(s => s.points.length)
+  const allDates = [...new Set(all.flatMap(s => s.points.map(p => p.date)))].sort()
+  const periodKey = `${allDates[0]}|${allDates.at(-1)}`
+  const zoom = zoomState?.period === periodKey ? zoomState.range : null
+  const setZoom = (range: [string, string] | null) => setZoomState(range ? { period: periodKey, range } : null)
+  if (!allDates.length) return <div ref={box} className="muted small">Nessun dato nel periodo.</div>
+
+  const z0 = zoom ? allDates.indexOf(zoom[0]) : -1
+  const z1 = zoom ? allDates.indexOf(zoom[1]) : -1
+  const view: ZoomRange = z0 >= 0 && z1 > z0 ? [z0, z1] : null
+  const v0 = view?.[0] ?? 0
+  const dates = view ? allDates.slice(view[0], view[1] + 1) : allDates
+  const inView = (p: { date: string }) => !view || (p.date >= dates[0]! && p.date <= dates.at(-1)!)
+  const visible = all.map(s => ({ ...s, points: s.points.filter(inView) })).filter(s => s.points.length)
+  const bands = allBands.map(b => ({ ...b, upper: b.upper.filter(inView), lower: b.lower.filter(inView) }))
+  const setView = (r: ZoomRange) => setZoom(r ? [allDates[r[0]]!, allDates[r[1]]!] : null)
 
   // Anche le fasce contano per la scala: senza, il bordo alto della fascia uscirebbe dal grafico.
   const values = visible.flatMap(s => s.points.map(p => p.v)).concat(bands.flatMap(b => b.upper.concat(b.lower).map(p => p.v)), zero ? [0] : [])
@@ -100,12 +126,51 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   const idx = new Map(dates.map((d, i) => [d, i]))
   const ticks = Array.from({ length: 4 }, (_, i) => min + ((i + 0.5) / 4) * (max - min))
 
-  const onMove = (clientX: number) => {
+  /** Posizione del puntatore in pixel del disegno e giorno (indice nel tratto visibile) che gli corrisponde. */
+  const toPx = (clientX: number) => {
     const r = box.current?.getBoundingClientRect()
-    if (!r) return
-    const px = ((clientX - r.left) / r.width) * width
-    const i = Math.round(((px - left) / (right - left)) * (dates.length - 1))
-    setHover(Math.max(0, Math.min(dates.length - 1, i)))
+    return r ? ((clientX - r.left) / r.width) * width : left
+  }
+  const toIdx = (px: number) => Math.max(0, Math.min(dates.length - 1, Math.round(((px - left) / (right - left)) * (dates.length - 1))))
+  const onMove = (clientX: number) => setHover(toIdx(toPx(clientX)))
+
+  const startPinch = () => {
+    const [a, b] = [...pointers.current.values()].map(toPx)
+    pinch.current = { dist: Math.max(20, Math.abs(a! - b!)), anchor: v0 + toIdx((a! + b!) / 2), start: view }
+  }
+  const onDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    // Il trascinamento continua anche uscendo dal grafico (alcuni browser possono rifiutare: non è grave).
+    try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* niente */ }
+    pointers.current.set(e.pointerId, e.clientX)
+    if (pointers.current.size === 2) {
+      setHover(null)
+      setDrag(null)
+      startPinch()
+      return
+    }
+    if (e.pointerType === 'mouse' && e.button === 0) setDrag([toPx(e.clientX), toPx(e.clientX)])
+    onMove(e.clientX)
+  }
+  const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, e.clientX)
+    if (pinch.current && pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()].map(toPx)
+      setView(pinchRange(pinch.current.start, pinch.current.anchor, Math.abs(a! - b!) / pinch.current.dist, allDates.length))
+      return
+    }
+    if (drag) setDrag([drag[0], toPx(e.clientX)])
+    onMove(e.clientX)
+  }
+  const onUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    pointers.current.delete(e.pointerId)
+    if (pointers.current.size < 2) pinch.current = null
+    if (drag) {
+      if (Math.abs(drag[1] - drag[0]) > 8) {
+        const r = selectRange(v0 + toIdx(drag[0]), v0 + toIdx(drag[1]), allDates.length)
+        if (r !== undefined) setView(r)
+      }
+      setDrag(null)
+    }
   }
 
   // Etichette a fine linea: si scostano solo quanto basta per non sovrapporsi.
@@ -141,9 +206,13 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
         height={height}
         role="img"
         aria-label={label}
-        onPointerMove={e => onMove(e.clientX)}
-        onPointerDown={e => onMove(e.clientX)}
-        onPointerLeave={() => setHover(null)}
+        className={drag ? 'dragging' : undefined}
+        onPointerMove={onPointerMove}
+        onPointerDown={onDown}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onPointerLeave={() => { if (!drag) setHover(null) }}
+        onDoubleClick={() => setZoom(null)}
       >
         {ticks.map(t => (
           <g key={t}>
@@ -186,6 +255,9 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
         {[0, Math.floor((dates.length - 1) / 2), dates.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i, k, arr) => (
           <text key={i} x={x(i)} y={height - 6} className="chart-tick" textAnchor={k === 0 ? 'start' : k === arr.length - 1 ? 'end' : 'middle'}>{fmtDay(dates[i]!)}</text>
         ))}
+        {drag && Math.abs(drag[1] - drag[0]) > 8 && (
+          <rect x={Math.min(...drag)} y={top} width={Math.abs(drag[1] - drag[0])} height={bottom - top} className="chart-select" />
+        )}
         {hd && (
           <g>
             <line x1={x(hover!)} x2={x(hover!)} y1={top} y2={bottom} className="chart-cross" />
@@ -196,6 +268,16 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
           </g>
         )}
       </svg>
+      <p className="chart-zoom small muted">
+        {view ? (
+          <>
+            Ingrandito: {fmtDay(dates[0]!)} – {fmtDay(dates.at(-1)!)}{' '}
+            <button type="button" className="linklike chart-zoom-reset" onClick={() => setZoom(null)}>Mostra tutto</button>
+          </>
+        ) : (
+          <>{coarse ? 'Allarga due dita sul grafico per ingrandire un tratto.' : 'Trascina sul grafico per ingrandire un tratto.'}</>
+        )}
+      </p>
     </div>
   )
 }
