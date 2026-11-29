@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { leverageAlert, marginDebtByDate, marginOnDate, summarizeMargin, type MarginPortfolio } from './margin'
+import { leverageAlert, marginBuys, marginDebtByDate, marginOnDate, summarizeMargin, type MarginPortfolio } from './margin'
 import type { PositionRow } from './valuation'
+import type { Movement } from './movements'
 
 const row = (valueEur: number | null, qty = 1): PositionRow => ({
   assetId: 'a', symbol: 'X', currency: 'EUR', qty, isShort: (valueEur ?? 0) < 0, pmcNative: 0, costEur: 0, costTodayFxEur: 0, price: 1,
@@ -142,5 +143,21 @@ describe('debito sul margine giorno per giorno', () => {
   it('accetta lo storico salvato come oggetto (Firebase)', () => {
     const asObject = { ...daily, marginDaily: Object.fromEntries((daily.marginDaily ?? []).map((r, i) => [String(i), r])) } as unknown as MarginPortfolio
     expect(marginDebtByDate(asObject, ['2026-06-03'], fxs)!.get('2026-06-03')).toBe(2000)
+  })
+})
+
+describe('marginBuys', () => {
+  const q: MarginPortfolio = {
+    marginHistoryFrom: '2026-06-01',
+    marginDaily: [{ date: '2026-11-18', currency: 'USD', principal: -5000, ratePct: 5.4 }] as MarginPortfolio['marginDaily'],
+  }
+  const mv = (date: string, kind: 'buy' | 'sell', marginAmount = 0) =>
+    ({ key: date + kind, assetId: 'a', symbol: 'X', date, kind, qty: 1, price: 1, currency: 'USD', gross: 100, commission: 0, commissionCurrency: 'USD', marginAmount, gainEur: null, index: 0, fromBroker: true, pac: false, estimated: false }) as Movement
+  it('tiene gli acquisti col conto a debito o con la parte a margine scritta a mano, dal più recente', () => {
+    const out = marginBuys(q, [mv('2026-03-01', 'buy', 40), mv('2026-07-01', 'buy'), mv('2026-11-19', 'buy'), mv('2026-11-19', 'sell')])
+    expect(out.map(b => b.movement.date)).toEqual(['2026-11-19', '2026-03-01'])
+    expect(out[0]!.day!.debts[0]!.principal).toBe(-5000)
+    expect(out[1]!.manual).toBe(40)
+    expect(out[1]!.day).toBeNull()
   })
 })

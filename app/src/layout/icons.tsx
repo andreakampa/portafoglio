@@ -14,6 +14,9 @@ const base = {
 export const IconHome = () => (
   <svg {...base}><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /></svg>
 )
+export const IconMargin = () => (
+  <svg {...base}><path d="M12 4v16" /><path d="M5 8h14" /><path d="M5 8l-2.5 6a3 3 0 0 0 5 0z" /><path d="M19 8l-2.5 6a3 3 0 0 0 5 0z" /><path d="M8 20h8" /></svg>
+)
 export const IconPositions = () => (
   <svg {...base}><path d="M4 19V9" /><path d="M10 19V5" /><path d="M16 19v-7" /><path d="M21 19H3" /></svg>
 )

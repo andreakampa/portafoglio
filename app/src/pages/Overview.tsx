@@ -48,7 +48,7 @@ export function Overview() {
           {c.status === 'ready' && <RecentTradesCard c={c} />}
           <IndicesCard />
           <WatchlistSummary />
-          {c.status === 'ready' && <MarginCard c={c} />}
+          {c.status === 'ready' && <MarginCard c={c} compact />}
         </div>
       </div>
     </section>

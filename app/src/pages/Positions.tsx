@@ -75,7 +75,7 @@ export function Positions() {
       <PositionsKpiGroups c={c} />
       {c.totals.missingPrices > 0 && <p className="muted small">{c.totals.missingPrices} titoli senza prezzo aggiornato: esclusi dai totali.</p>}
 
-      <MarginCard c={c} />
+      <MarginCard c={c} compact />
 
       <Issues result={c.result} portfolio={c.portfolio} />
 
