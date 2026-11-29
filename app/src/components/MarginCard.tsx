@@ -39,7 +39,7 @@ export function MarginCard({ c, compact = false }: { c: Ready; compact?: boolean
         <div className="kpis">
           <Kpi label="Margine usato" value={eur(m.usedEur)} />
           <Kpi label="Leva" value={x(m.leverage)} hint={max === null ? undefined : `massimo ${x(max)}`} />
-          <Kpi label={`Interessi ${THIS_YEAR}`} value={eur(-m.paidYearEur, true)} className={m.paidYearEur > 0 ? 'neg' : ''} />
+          <Kpi label={`Interessi ${THIS_YEAR}`} value={eur(-m.paidYearEur, true)} className={m.paidYearEur > 0 ? 'neg' : ''} to="/margine" />
           <Kpi label="Costo al giorno" value={eur(m.dailyCostEur)} />
         </div>
         <CallLine m={m} />
