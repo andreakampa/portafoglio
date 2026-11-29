@@ -5,6 +5,7 @@ import { CryptoGate } from './auth/CryptoGate'
 import { useAuth } from './auth/context'
 import { LoginScreen } from './auth/LoginScreen'
 import { AppShell } from './layout/AppShell'
+import { Dividends } from './pages/Dividends'
 import { Fiscal } from './pages/Fiscal'
 import { Movements } from './pages/Movements'
 import { Notes } from './pages/Notes'
@@ -29,6 +30,7 @@ const router = createHashRouter([
       { path: 'margine', element: <Margin /> },
       { path: 'simulatore', element: <Simulator /> },
       { path: 'fiscale', element: <Fiscal /> },
+      { path: 'dividendi', element: <Dividends /> },
       { path: 'fiscale/dichiarazione', element: <TaxReturn /> },
       { path: 'note', element: <Notes /> },
       { path: 'watchlist', element: <Watchlist /> },

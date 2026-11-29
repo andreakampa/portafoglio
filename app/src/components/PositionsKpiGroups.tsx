@@ -53,7 +53,7 @@ export function PositionsKpiGroups({ c }: { c: Ready }) {
             value={d.status === 'loading' ? '…' : eur(k.dividendsReceivedEur)}
             className={tone(k.dividendsReceivedEur)}
             hint={d.source === 'stima' ? 'incassati finora (stima Yahoo)' : 'incassati finora, netto ritenuta'}
-            to="/fiscale"
+            to="/dividendi"
           />
           <Kpi label={`Tasse su plus ${THIS_YEAR}`} value={eur(k.taxYearEur)} hint={dich ? 'stima, da versare' : 'stima, trattenute'} to="/fiscale" />
         </div>

@@ -883,3 +883,21 @@ button.div-dot { cursor: pointer; font: inherit; color: inherit; }
 .margin-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .interest-year summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; font-weight: 600; padding: 8px 0; }
 .interest-year + .interest-year { border-top: 1px solid var(--border); }
+
+/* Pagina Dividendi: filtri, barre per mese o anno, somma per titolo. */
+.div-filters { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.div-filters .pills { min-width: 0; max-width: 100%; }
+.div-filters-right { display: flex; gap: 8px; align-items: center; }
+.div-filters-right select { min-height: 36px; max-width: 220px; }
+.div-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; height: 180px; margin: 8px 0; }
+.div-bar-col { display: grid; grid-template-rows: auto 1fr auto; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; }
+button.div-bar-col { cursor: pointer; border-radius: 8px; }
+button.div-bar-col:hover { background: var(--surface-2); }
+.div-bar-value { font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.div-bar-track { position: relative; display: flex; align-items: flex-end; justify-content: center; }
+.div-bar { display: block; width: min(100%, 36px); border-radius: 4px 4px 0 0; background: var(--dividend); }
+.div-bar-label { font-size: .75rem; color: var(--muted); }
+.div-titles li { align-items: flex-start; }
+.div-titles .linklike { min-width: 0; }
+.div-titles .num { white-space: nowrap; }
+@media (max-width: 600px) { .div-bars.many .div-bar-value { visibility: hidden; } .div-bars { height: 140px; gap: 3px; } }
