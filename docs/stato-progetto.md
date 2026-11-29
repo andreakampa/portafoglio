@@ -73,6 +73,7 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     verde/rossa, prezzo che lampeggia quando cambia, aggiornamento ogni minuto con l'app in primo piano. Fuori orario sugli indici ☀️ (pre)
     o 🌇 (sera) con la variazione del future (Yahoo non dà il pre-mercato degli indici); festività USA non considerate.
     Futures: ES, NQ, YM, RTY con sentiment di apertura (media oltre ±0,30%). Tutto da Yahoo via proxy, logica in `domain/market.ts`.
+    Riapertura dei futures (domenica sera, dopo la pausa delle 17 NY): se Yahoo tiene fermo il prezzo vale l'ultima barra da 5 minuti; se il prezzo ha più di 20 minuti a mercato aperto si scrive «prezzo in arrivo» e non entra nel sentiment (`futureStale`).
   - **Note:** idee, prossime mosse, titoli da monitorare ed eventi con data, sincronizzate tra dispositivi.
   - **Dividendi (29/11/2026, menu Dividendi; anche dal riquadro Dividendi di Posizioni):** tutti i dividendi del portafoglio come nel sito vecchio:
     filtro per anno e titolo, totali (lordo, ritenute, imposta 26%, netto), barre per mese o per anno, somma per titolo, lista completa e CSV.

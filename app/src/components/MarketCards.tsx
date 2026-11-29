@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { BENCHMARKS, useHistory } from '../data/useHistory'
 import { indexReturn, rebase } from '../domain/engine/history'
-import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, VIX_ALERT, VIX_BANDS, VIX_EXTREME, dayChange, formatTilePrice, openingSentiment, usMarketPhase, vixStatus, type MarketTile, type UsPhase } from '../domain/market'
+import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, VIX_ALERT, VIX_BANDS, VIX_EXTREME, dayChange, formatTilePrice, futureStale, openingSentiment, usMarketPhase, vixStatus, type MarketTile, type UsPhase } from '../domain/market'
 import type { RawPortfolio } from '../domain/engine/portfolio'
 import { loadQuotes, type Quote } from '../lib/prices'
 import { eur, pct } from '../lib/format'
@@ -25,6 +25,8 @@ export function IndicesCard() {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({})
   // Fase della borsa USA (pre, seduta, dopo la chiusura): si ricalcola a ogni aggiornamento dei prezzi.
   const [phase, setPhase] = useState<UsPhase>(() => usMarketPhase(new Date()))
+  // Ora dell'ultimo controllo: serve a capire se un future è fermo (Yahoo non ha ancora i prezzi della riapertura).
+  const [checkedAt, setCheckedAt] = useState(() => Date.now())
   useEffect(() => {
     let alive = true
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -34,6 +36,7 @@ export function IndicesCard() {
         if (!alive) return
         setQuotes(prev => ({ ...prev, ...q }))
         setPhase(usMarketPhase(new Date()))
+        setCheckedAt(Date.now())
         if (Object.keys(q).length < ALL_TILES.length) retry = setTimeout(() => void load(true), 15000)
       })
     void load()
@@ -59,11 +62,13 @@ export function IndicesCard() {
     const el = pagesRef.current
     if (el && el.clientWidth) setPage(Math.round(el.scrollLeft / el.clientWidth))
   }
+  const isStale = (q: Quote | undefined) => !!q && futureStale(q.time, new Date(checkedAt))
   const futChanges = FUTURES_TILES.map(t => {
     const q = quotes[t.symbol]
-    return q ? dayChange(q.price, q.previousClose) : null
+    return q && !isStale(q) ? dayChange(q.price, q.previousClose) : null
   })
   const sentiment = openingSentiment(futChanges)
+  const allStale = FUTURES_TILES.every(t => isStale(quotes[t.symbol]))
 
   return (
     <div className="card">
@@ -80,7 +85,7 @@ export function IndicesCard() {
             {vix !== undefined && <VixGauge value={vix} />}
             <div className="kpis">
               {INDEX_TILES.map(t => (
-                <MarketKpi key={t.symbol} tile={t} quote={quotes[t.symbol]} phase={phase} futureQuote={t.future ? quotes[t.future] : undefined} />
+                <MarketKpi key={t.symbol} tile={t} quote={quotes[t.symbol]} phase={phase} futureQuote={t.future && !isStale(quotes[t.future]) ? quotes[t.future] : undefined} />
               ))}
             </div>
           </div>
@@ -95,10 +100,10 @@ export function IndicesCard() {
                 <span aria-hidden="true">{sentiment.key === 'pos' ? '▲' : sentiment.key === 'neg' ? '▼' : '●'}</span> Sentiment di apertura: <b>{sentiment.label}</b>
                 <small> (media {pct(sentiment.avg)})</small>
               </>
-            ) : 'Futures in caricamento'}
+            ) : allStale ? 'Futures appena riaperti: i nuovi prezzi arrivano tra poco' : 'Futures in caricamento'}
           </p>
           <div className="kpis">
-            {FUTURES_TILES.map(t => <MarketKpi key={t.symbol} tile={t} quote={quotes[t.symbol]} />)}
+            {FUTURES_TILES.map(t => <MarketKpi key={t.symbol} tile={t} quote={quotes[t.symbol]} stale={isStale(quotes[t.symbol])} />)}
           </div>
           <p className="muted small">
             I futures si scambiano quasi 24 ore su 24: la variazione è rispetto alla chiusura di ieri e anticipa l'apertura di Wall Street (15:30 ora italiana).
@@ -124,8 +129,8 @@ function offHours(phase: UsPhase | undefined, quote: Quote | undefined, futureQu
   return null
 }
 
-export function MarketKpi({ tile, quote, phase, futureQuote }: { tile: MarketTile; quote: Quote | undefined; phase?: UsPhase; futureQuote?: Quote }) {
-  const ch = quote ? dayChange(quote.price, quote.previousClose) : null
+export function MarketKpi({ tile, quote, phase, futureQuote, stale }: { tile: MarketTile; quote: Quote | undefined; phase?: UsPhase; futureQuote?: Quote; stale?: boolean }) {
+  const ch = quote && !stale ? dayChange(quote.price, quote.previousClose) : null
   const valueRef = usePriceFlash(quote?.price)
   const off = tile.future ? offHours(phase, quote, futureQuote) : null
   const offLabel = off ? (off.kind === 'pre' ? 'Pre-mercato' : 'Dopo la chiusura') : ''
@@ -133,7 +138,7 @@ export function MarketKpi({ tile, quote, phase, futureQuote }: { tile: MarketTil
     <div className="kpi">
       <span className="kpi-label">{tile.name}</span>
       <span className="kpi-value" ref={valueRef}>{quote ? formatTilePrice(quote.price, tile.decimals) : '—'}</span>
-      <span className={`kpi-hint ${ch === null ? '' : ch >= 0 ? 'pos' : 'neg'}`}>{ch === null ? 'in caricamento' : `${pct(ch)} oggi`}</span>
+      <span className={`kpi-hint ${ch === null ? '' : ch >= 0 ? 'pos' : 'neg'}`}>{stale ? 'prezzo in arrivo' : ch === null ? 'in caricamento' : `${pct(ch)} oggi`}</span>
       {off && (
         <span className="kpi-hint kpi-off" title={`${offLabel}${off.fromFuture ? ' (dal future)' : ''}: ${pct(off.pct)}`}>
           <span aria-hidden="true">{off.kind === 'pre' ? '☀️' : '🌇'}</span>

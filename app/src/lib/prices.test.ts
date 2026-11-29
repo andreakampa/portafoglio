@@ -50,3 +50,19 @@ describe('pre-market e after-market', () => {
     expect(parseYahoo({ chart: { result: [{ meta: { symbol: 'ENI.MI', regularMarketPrice: 14 }, indicators: { quote: [{ close: [14] }] } }] } })?.ext).toBeNull()
   })
 })
+
+describe('futures alla riapertura (domenica sera)', () => {
+  // Caso vero del 29/11/2026: ES=F riaperto alle 18:00 di New York, Yahoo ferma il prezzo alla chiusura di venerdì.
+  const friday = 1795813200 // venerdì 27/11 16:00 NY
+  const sunday = 1795993200 // domenica 29/11 18:00 NY
+  const period = { regular: { start: sunday, end: sunday + 23 * 3600 } }
+  const meta = { symbol: 'ES=F', regularMarketPrice: 7308.25, previousClose: 7308.25, currency: 'USD', regularMarketTime: friday, currentTradingPeriod: period }
+  it('se le barre da 5 minuti sono più nuove del prezzo ufficiale, vale l\'ultima barra', () => {
+    const q = parseYahoo({ chart: { result: [{ meta, timestamp: [sunday, sunday + 300], indicators: { quote: [{ close: [7318, 7312] }] } }] } })
+    expect(q).toMatchObject({ price: 7312, previousClose: 7308.25, time: (sunday + 300) * 1000, ext: null })
+  })
+  it('senza barre nuove resta il prezzo di Yahoo (e la sua ora)', () => {
+    const q = parseYahoo({ chart: { result: [{ meta, timestamp: [], indicators: { quote: [{ close: [] }] } }] } })
+    expect(q).toMatchObject({ price: 7308.25, time: friday * 1000 })
+  })
+})

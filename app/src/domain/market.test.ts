@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, dayChange, formatTilePrice, openingSentiment, usMarketPhase, vixStatus } from './market.ts'
+import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, dayChange, formatTilePrice, futureStale, futuresOpen, openingSentiment, usMarketPhase, vixStatus } from './market.ts'
 
 describe('VIX', () => {
   it('calmo sotto 20, nervoso fino a 25, paura (giallo) da 25 a 30, paura estrema (rosso) da 30', () => {
@@ -51,5 +51,23 @@ describe('futures e fasi della borsa USA', () => {
     expect(openingSentiment([-0.6, -0.2])?.key).toBe('neg')
     expect(openingSentiment([0.1, -0.1])?.key).toBe('flat')
     expect(openingSentiment([null])).toBeNull()
+  })
+})
+
+describe("futures fermi alla riapertura", () => {
+  it("orari del CME (ora di New York)", () => {
+    expect(futuresOpen(new Date("2026-11-29T22:30:00Z"))).toBe(false) // domenica 17:30
+    expect(futuresOpen(new Date("2026-11-29T23:15:00Z"))).toBe(true) // domenica 18:15 (00:15 in Italia)
+    expect(futuresOpen(new Date("2026-11-25T22:30:00Z"))).toBe(false) // mercoledì 17:30, pausa
+    expect(futuresOpen(new Date("2026-11-25T15:00:00Z"))).toBe(true)
+    expect(futuresOpen(new Date("2026-11-27T22:30:00Z"))).toBe(false) // venerdì sera
+    expect(futuresOpen(new Date("2026-11-28T15:00:00Z"))).toBe(false) // sabato
+  })
+  it("prezzo di venerdì a mercato riaperto: fermo; prezzo recente o mercato chiuso: no", () => {
+    const fridayClose = Date.parse("2026-11-27T22:00:00Z")
+    expect(futureStale(fridayClose, new Date("2026-11-29T23:15:00Z"))).toBe(true)
+    expect(futureStale(fridayClose, new Date("2026-11-28T15:00:00Z"))).toBe(false)
+    expect(futureStale(Date.parse("2026-11-29T23:05:00Z"), new Date("2026-11-29T23:15:00Z"))).toBe(false)
+    expect(futureStale(0, new Date("2026-11-29T23:15:00Z"))).toBe(false)
   })
 })
