@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pinchRange, selectRange } from './chartZoom'
+import { gestureFor, pinchRange, selectRange } from './chartZoom'
 
 describe('selectRange (trascinamento col mouse)', () => {
   it('ordina gli estremi e li tiene dentro il grafico', () => {
@@ -25,5 +25,25 @@ describe('pinchRange (due dita)', () => {
   })
   it('stringendo abbastanza torna a tutto il periodo', () => {
     expect(pinchRange([25, 75], 50, 0.3, 101)).toBeNull()
+  })
+})
+
+describe('gestureFor (cosa fa il trascinamento)', () => {
+  const g = (pointerType: string, o: Partial<{ button: number; shiftKey: boolean; measureMode: boolean }> = {}) =>
+    gestureFor({ pointerType, button: 0, shiftKey: false, measureMode: false, ...o })
+  it('mouse: trascinare ingrandisce, Shift + trascina misura (come TradingView)', () => {
+    expect(g('mouse')).toBe('zoom')
+    expect(g('mouse', { shiftKey: true })).toBe('measure')
+  })
+  it('con il pulsante Misura acceso misura anche col mouse senza Shift', () => {
+    expect(g('mouse', { measureMode: true })).toBe('measure')
+  })
+  it('tasto destro o centrale del mouse: solo lettura', () => {
+    expect(g('mouse', { button: 2, shiftKey: true })).toBe('read')
+  })
+  it('dito: legge i valori, misura solo col pulsante Misura acceso', () => {
+    expect(g('touch')).toBe('read')
+    expect(g('touch', { measureMode: true })).toBe('measure')
+    expect(g('pen', { measureMode: true })).toBe('measure')
   })
 })
