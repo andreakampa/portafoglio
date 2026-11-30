@@ -268,13 +268,6 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   // Variazione del tratto visibile dopo uno zoom.
   const zoomMeas = view ? measureFn(dates[0]!, dates.at(-1)!) : null
   const mainLine = visible[0]
-  // Riquadro in alto sulla fascia, oppure in basso se la linea lì passa soprattutto nella metà alta.
-  const boxBelow = showMeas && mainLine
-    ? (() => {
-        const ys = mainLine.points.filter(p => { const i = idx.get(p.date); return i !== undefined && i >= showMeas.i0 && i <= showMeas.i1 }).map(p => y(p.v))
-        return ys.length > 0 && ys.reduce((t, v) => t + v, 0) / ys.length < (top + bottom) / 2
-      })()
-    : false
 
   return (
     <div className="chart" ref={box}>
@@ -376,17 +369,9 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
           </g>
         )}
       </svg>
-      {showMeas && (
-        <MeasureBox
-          m={showMeas.m}
-          format={measureFormat}
-          pctMode={pctMode}
-          below={boxBelow}
-          center={Math.min(width - 126, Math.max(126, (x(showMeas.i0) + x(showMeas.i1)) / 2))}
-          onClose={measuring ? undefined : () => setMeasured(null)}
-        />
-      )}
       </div>
+      {/* Risultato della misura sotto il grafico: non copre le linee. */}
+      {showMeas && <MeasureBar m={showMeas.m} format={measureFormat} pctMode={pctMode} onClose={measuring ? undefined : () => setMeasured(null)} />}
       <p className="chart-zoom small muted">
         {view ? (
           <>
@@ -410,33 +395,26 @@ const signed = (v: number, format: (v: number) => string) => (v > 0 ? '+' : '') 
 const pctText = (v: number | null) => (v === null ? null : pct(v))
 const toneOf = (v: number | null | undefined) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '' : v > 0 ? 'pos' : 'neg')
 
-/** Riquadro della misura: inizio, fine, variazione in € e in %, versamenti del tratto. */
-function MeasureBox({ m, format, pctMode, below, center, onClose }: {
-  m: PeriodChange
-  format: (v: number) => string
-  pctMode: PctMode
-  below: boolean
-  center: number
-  onClose?: () => void
-}) {
+/** Riga della misura sotto il grafico: date, valori di inizio e fine, variazione in € e in %, versamenti del tratto. */
+function MeasureBar({ m, format, pctMode, onClose }: { m: PeriodChange; format: (v: number) => string; pctMode: PctMode; onClose?: () => void }) {
   const p = mainPct(m, pctMode)
   const isReturnLine = m.simplePct === null && m.flows === null
   return (
-    <div className={`chart-measure-box${below ? ' below' : ''}`} style={{ left: center }} role="status" aria-live="polite">
-      {onClose && <button type="button" className="chart-measure-close" onClick={onClose} aria-label="Chiudi la misura">✕</button>}
-      <div className="chart-measure-dates">{fmtDay(m.from.date)} → {fmtDay(m.to.date)} · {m.days} {m.days === 1 ? 'giorno' : 'giorni'}</div>
-      <div className="chart-measure-ends"><b>{format(m.from.v)}</b> → <b>{format(m.to.v)}</b></div>
-      <div className="chart-measure-main">
+    <div className="chart-measure-bar small" role="status" aria-live="polite">
+      <span className="muted">{fmtDay(m.from.date)} → {fmtDay(m.to.date)} · {m.days} {m.days === 1 ? 'giorno' : 'giorni'}</span>
+      <span className="muted"><b>{format(m.from.v)}</b> → <b>{format(m.to.v)}</b></span>
+      <span className="chart-measure-main">
         {!isReturnLine && <b className={toneOf(m.change)}>{signed(m.change, format)}</b>}
         {p !== null && <b className={toneOf(p)}>{pctText(p)}</b>}
         {pctMode === 'both' && m.simplePct !== null && <span className="muted">semplice {pctText(m.simplePct)}</span>}
-      </div>
+      </span>
       {hasFlows(m) && (
-        <div className="muted">
-          {m.flows! >= 0 ? 'Versati' : 'Prelevati'} {signed(m.flows!, format)} · guadagno <b className={toneOf(m.gain)}>{signed(m.gain!, format)}</b>
-          {pctMode !== 'simple' && m.twrPct !== null && <><br />% al netto dei versamenti</>}
-        </div>
+        <span className="muted">
+          {m.flows! >= 0 ? 'versati' : 'prelevati'} {signed(m.flows!, format)} · guadagno <b className={toneOf(m.gain)}>{signed(m.gain!, format)}</b>
+          {pctMode !== 'simple' && m.twrPct !== null && ' · % al netto dei versamenti'}
+        </span>
       )}
+      {onClose && <button type="button" className="chart-measure-close" onClick={onClose} aria-label="Chiudi la misura">✕</button>}
     </div>
   )
 }

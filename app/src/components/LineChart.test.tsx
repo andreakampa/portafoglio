@@ -33,7 +33,7 @@ describe('misura sul grafico', () => {
   it('Shift + trascina: fascia con inizio, fine e variazione, senza ingrandire', () => {
     const { container } = render(<LineChart series={series} format={fmt} label="g" />)
     drag(svg(container), xOf(2), xOf(7), { shiftKey: true })
-    const box = container.querySelector('.chart-measure-box')!
+    const box = container.querySelector('.chart-measure-bar')!
     expect(box).toBeInTheDocument()
     expect(box.textContent).toContain('120 €')
     expect(box.textContent).toContain('170 €')
@@ -48,7 +48,7 @@ describe('misura sul grafico', () => {
   it('trascinare senza Shift continua a ingrandire, con la variazione del tratto visibile', () => {
     const { container } = render(<LineChart series={series} format={fmt} label="g" />)
     drag(svg(container), xOf(2), xOf(7))
-    expect(container.querySelector('.chart-measure-box')).toBeNull()
+    expect(container.querySelector('.chart-measure-bar')).toBeNull()
     const zoom = container.querySelector('.chart-zoom')!.textContent!
     expect(zoom).toContain('Ingrandito')
     expect(zoom).toContain('+50 €')
@@ -59,18 +59,18 @@ describe('misura sul grafico', () => {
     const { container } = render(<LineChart series={series} format={fmt} label="g" />)
     drag(svg(container), xOf(2), xOf(7), { shiftKey: true })
     fireEvent.click(screen.getByLabelText('Chiudi la misura'))
-    expect(container.querySelector('.chart-measure-box')).toBeNull()
+    expect(container.querySelector('.chart-measure-bar')).toBeNull()
     drag(svg(container), xOf(2), xOf(7), { shiftKey: true })
     fireEvent.pointerDown(svg(container), { pointerId: 2, pointerType: 'mouse', button: 0, clientX: xOf(1) })
     fireEvent.pointerUp(svg(container), { pointerId: 2, pointerType: 'mouse', button: 0, clientX: xOf(1) })
-    expect(container.querySelector('.chart-measure-box')).toBeNull()
+    expect(container.querySelector('.chart-measure-bar')).toBeNull()
   })
 
   it('modalità Misura: col dito si misura subito, anche trascinando verso sinistra (sempre dal giorno prima al dopo)', () => {
     const down = [{ ...series[0]!, points: dates.map((date, i) => ({ date, v: 200 - i * 10 })) }]
     const { container } = render(<LineChart series={down} format={fmt} label="g" measureMode />)
     drag(svg(container), xOf(8), xOf(3), { pointerType: 'touch' })
-    expect(container.querySelector('.chart-measure-box')!.textContent).toContain('-50 €')
+    expect(container.querySelector('.chart-measure-bar')!.textContent).toContain('-50 €')
     expect(container.querySelector('.chart-measure.down')).toBeInTheDocument()
     expect(container.textContent).toContain('Misura attiva')
   })
@@ -82,13 +82,13 @@ describe('misura sul grafico', () => {
     const t = { pointerId: 1, pointerType: 'touch', button: 0 }
     // Trascinamento subito: si leggono solo i valori.
     drag(el, xOf(2), xOf(7), { pointerType: 'touch' })
-    expect(container.querySelector('.chart-measure-box')).toBeNull()
+    expect(container.querySelector('.chart-measure-bar')).toBeNull()
     // Dito fermo mezzo secondo, poi trascinato.
     fireEvent.pointerDown(el, { ...t, clientX: xOf(2) })
     act(() => { vi.advanceTimersByTime(520) })
     fireEvent.pointerMove(el, { ...t, clientX: xOf(6) })
     fireEvent.pointerUp(el, { ...t, clientX: xOf(6) })
-    expect(container.querySelector('.chart-measure-box')!.textContent).toContain('+40 €')
+    expect(container.querySelector('.chart-measure-bar')!.textContent).toContain('+40 €')
   })
 
   it('il dito che si sposta prima del mezzo secondo non avvia la misura', () => {
@@ -100,7 +100,7 @@ describe('misura sul grafico', () => {
     fireEvent.pointerMove(el, { ...t, clientX: xOf(4) })
     act(() => { vi.advanceTimersByTime(600) })
     fireEvent.pointerUp(el, { ...t, clientX: xOf(4) })
-    expect(container.querySelector('.chart-measure-box')).toBeNull()
+    expect(container.querySelector('.chart-measure-bar')).toBeNull()
   })
 
   it('con versamenti: % al netto dei versamenti e versamenti a parte (vista Valore)', () => {
@@ -110,12 +110,12 @@ describe('misura sul grafico', () => {
     const measure = (a: string, b: string) => periodChange({ value: points, base, perf }, a, b)
     const { container } = render(<LineChart series={series} format={fmt} label="g" measure={measure} />)
     drag(svg(container), xOf(0), xOf(10), { shiftKey: true })
-    const box = container.querySelector('.chart-measure-box')!.textContent!
+    const box = container.querySelector('.chart-measure-bar')!.textContent!
     expect(box).toContain('+100 €')
     expect(box).toContain('+20,00%')
     expect(box).not.toContain('+100,00%')
     expect(box).toContain('al netto dei versamenti')
-    expect(box).toContain('Versati +50 €')
+    expect(box).toContain('versati +50 €')
     expect(box).toContain('guadagno +50 €')
   })
 
@@ -123,7 +123,7 @@ describe('misura sul grafico', () => {
     const ret = [{ key: 'p', name: 'Perf', color: 'red', points: dates.map((date, i) => ({ date, v: i === 10 ? 21 : i === 0 ? 10 : 15 })) }]
     const { container } = render(<LineChart series={ret} format={v => `${v.toFixed(2)}%`} zero label="g" />)
     drag(svg(container), xOf(0), xOf(10), { shiftKey: true })
-    const box = container.querySelector('.chart-measure-box')!.textContent!
+    const box = container.querySelector('.chart-measure-bar')!.textContent!
     expect(box).toContain('+10,00%')
     expect(box).not.toContain('+11')
   })

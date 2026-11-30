@@ -921,11 +921,9 @@ button.div-bar-col:hover { background: var(--surface-2); }
 .chart-measure.up .chart-measure-edge { stroke: var(--pos); }
 .chart-measure.down .chart-measure-edge { stroke: var(--neg); }
 .chart-measure-dot { stroke: var(--surface); stroke-width: 2; }
-.chart-measure-box { position: absolute; top: 4px; transform: translateX(-50%); width: max-content; max-width: min(250px, calc(100% - 8px)); padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 4px 14px rgb(0 0 0 / 12%); font-size: .76rem; line-height: 1.4; pointer-events: none; }
-.chart-measure-box.below { top: auto; bottom: 28px; }
-.chart-measure-dates { color: var(--muted); padding-right: 16px; }
-.chart-measure-box b { font-variant-numeric: tabular-nums; }
-.chart-measure-ends { color: var(--muted); }
-.chart-measure-ends b { color: var(--text); }
-.chart-measure-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; font-size: .92rem; }
-.chart-measure-close { position: absolute; top: 2px; right: 4px; border: none; background: none; color: var(--muted); font: inherit; font-size: .8rem; cursor: pointer; padding: 2px 4px; pointer-events: auto; }
+.chart-measure-bar { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 4px 0 0; padding: 6px 30px 6px 10px; border-radius: 8px; background: var(--surface-2, rgb(127 127 127 / 8%)); line-height: 1.5; }
+.chart-measure-bar b { color: var(--text); font-variant-numeric: tabular-nums; }
+.chart-measure-bar b.pos { color: var(--pos); }
+.chart-measure-bar b.neg { color: var(--neg); }
+.chart-measure-main { display: inline-flex; gap: 8px; font-size: 1rem; }
+.chart-measure-close { position: absolute; top: 5px; right: 6px; border: none; background: none; color: var(--muted); font: inherit; cursor: pointer; padding: 0 4px; }

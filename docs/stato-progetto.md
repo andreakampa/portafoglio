@@ -69,7 +69,7 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     due dita (`lib/chartZoom.ts`, con test), doppio clic o "Mostra tutto" per tornare; cambiando periodo lo zoom si azzera. Debito giornaliero da `marginDaily`
     (cambi di mercato), dal giorno della foto `marginStatus` in poi il saldo IBKR in euro (`marginDebtByDate` in `engine/margin.ts`). Gli altri portafogli non cambiano.
     **Misura di un tratto (30/11/2026):** Shift + trascina col mouse (come TradingView), pulsante "📏 Misura" accanto ai periodi, o sul telefono dito fermo mezzo secondo e poi trascina:
-    fascia verde/rossa con date e valori di inizio e fine, variazione in € e in %, versati e guadagno. La % è al netto dei versamenti (TWR della vista Performance, scelta di Andrea);
+    fascia verde/rossa sul grafico e, in una riga sotto (per non coprire le linee), date e valori di inizio e fine, variazione in € e in %, versati e guadagno. La % è al netto dei versamenti (TWR della vista Performance, scelta di Andrea);
     `PctMode` in `domain/chartMeasure.ts` permette anche "simple" o "both". Dopo uno zoom, accanto alle date c'è la variazione del tratto visibile. Calcoli in `domain/chartMeasure.ts`, gesti in `lib/chartZoom.ts` (`gestureFor`).
   - **Pannello Mercati (Panoramica, 25/11/2026):** due pagine da sfogliare. Indici: lancetta del VIX a fasce (calmo <20, nervoso 20–25,
     paura 25–30 giallo, paura estrema da 30 rosso), Nasdaq 100, S&P 500, VIX, VXN, EUR/USD, BTC ed ETH in dollari; variazione del giorno
