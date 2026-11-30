@@ -5,10 +5,10 @@ import type { RawPortfolio } from './engine/portfolio.ts'
 import type { FxLookup, RawTx } from './engine/types.ts'
 import { symbolOf } from './engine/valuation.ts'
 
-export const RECENT_WINDOWS = ['1', '3', '7'] as const
+export const RECENT_WINDOWS = ['1', '3', '7', '15', '30'] as const
 export type RecentWindow = (typeof RECENT_WINDOWS)[number]
-/** Oltre una settimana non si guarda (scelta di Andrea). */
-export const MAX_DAYS = 7
+/** Oltre un mese non si guarda (scelta di Andrea: prima 7 giorni, poi esteso a 15 e 30). */
+export const MAX_DAYS = 30
 
 export interface RecentTrade {
   key: string
@@ -59,7 +59,7 @@ interface Open {
 }
 
 /**
- * Operazioni degli ultimi 7 giorni, dalla più recente.
+ * Operazioni degli ultimi 30 giorni, dalla più recente.
  * Le vendite (o ricoperture) successive chiudono prima l'operazione più recente dello stesso titolo:
  * la parte chiusa mostra il risultato incassato e non entra nel non realizzato.
  */
