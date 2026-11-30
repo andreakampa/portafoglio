@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { BENCHMARKS, useHistory } from '../data/useHistory'
 import { indexReturn, rebase } from '../domain/engine/history'
@@ -9,6 +9,7 @@ import { eur, pct } from '../lib/format'
 import { LineChart, type Band, type LineSeries } from './LineChart'
 import { useHistoryChartPrefs } from '../data/useHistoryChartPrefs'
 import { TOGGLES, setView, toggleLine, type ToggleKey } from '../domain/historyChart'
+import { periodChange } from '../domain/chartMeasure'
 import { localToday } from '../lib/today'
 
 const ALL_TILES = [...INDEX_TILES, ...FX_CRYPTO_TILES, ...FUTURES_TILES]
@@ -244,6 +245,8 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const view = prefs.view
   // Schermo intero: il grafico prende tutta l'altezza rimasta sotto i comandi.
   const [full, setFull] = useState(false)
+  // Pulsante "Misura": il trascinamento (anche col dito) misura un tratto invece di ingrandirlo.
+  const [measureMode, setMeasureMode] = useState(false)
   const chartBox = useRef<HTMLDivElement>(null)
   const [fullH, setFullH] = useState(400)
   useEffect(() => {
@@ -303,6 +306,13 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
           })),
         ]
 
+  // Misura di un tratto, uguale nelle due viste: € della linea blu, versamenti (capitale o soldi tuoi) e % al netto dei versamenti
+  // (rendimento time-weighted della vista Performance), come deciso da Andrea il 30/11/2026.
+  const measure = useCallback(
+    (a: string, b: string) => periodChange({ value: (hasMargin ? data.net : data.value).points, base: (hasMargin ? data.own : data.invested).points, perf: data.perf.points }, a, b),
+    [data, hasMargin],
+  )
+
   const lastValue = data.value.points.at(-1)?.v
   const lastInvested = data.invested.points.at(-1)?.v
   const gain = lastValue !== undefined && lastInvested !== undefined ? lastValue - lastInvested : undefined
@@ -331,6 +341,15 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
             {r.label}
           </button>
         ))}
+        <button
+          type="button"
+          className={`pill small-pill chart-measure-btn ${measureMode ? 'active' : ''}`}
+          aria-pressed={measureMode}
+          onClick={() => setMeasureMode(!measureMode)}
+          title="Trascina sul grafico per misurare la variazione fra due giorni"
+        >
+          📏 Misura
+        </button>
       </div>
       {!h.history ? (
         <div className="skeleton" style={{ height: 220, marginTop: 12 }} aria-busy="true" />
@@ -372,9 +391,9 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
           </div>
           <div ref={chartBox}>
             {view === 'value' ? (
-              <LineChart series={series} bands={bands} height={full ? fullH : undefined} format={v => eur(v)} tickFormat={eur0} label={hasMargin ? 'Patrimonio netto del portafoglio nel tempo' : 'Valore del portafoglio nel tempo'} />
+              <LineChart series={series} bands={bands} height={full ? fullH : undefined} measure={measure} measureMode={measureMode} format={v => eur(v)} tickFormat={eur0} label={hasMargin ? 'Patrimonio netto del portafoglio nel tempo' : 'Valore del portafoglio nel tempo'} />
             ) : (
-              <LineChart series={series} height={full ? fullH : undefined} format={v => pct(v)} tickFormat={v => `${Math.round(v)}%`} zero label="Performance percentuale del portafoglio a confronto con gli indici scelti" />
+              <LineChart series={series} height={full ? fullH : undefined} measure={measure} measureFormat={v => eur(v)} measureMode={measureMode} format={v => pct(v)} tickFormat={v => `${Math.round(v)}%`} zero label="Performance percentuale del portafoglio a confronto con gli indici scelti" />
             )}
           </div>
           {!full && <>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { pinchRange, selectRange, type ZoomRange } from '../lib/chartZoom'
+import { gestureFor, LONG_PRESS_MS, LONG_PRESS_TOLERANCE_PX, pinchRange, selectRange, type ZoomRange } from '../lib/chartZoom'
+import { pct } from '../lib/format'
+import { hasFlows, lineChange, mainPct, type PctMode, type PeriodChange } from '../domain/chartMeasure'
 
 export interface LineSeries {
   key: string
@@ -32,6 +34,17 @@ interface Props {
   zero?: boolean
   label: string
   bands?: Band[]
+  /**
+   * Misura fra due giorni (Shift + trascina, modalità Misura, pressione lunga). Se manca si misura la prima linea:
+   * come valore, o come rendimento composto se `zero` (grafico in %).
+   */
+  measure?: (from: string, to: string) => PeriodChange | null
+  /** Formato dei valori nella misura (es. sempre in € anche nella vista Performance). Di base `format`. */
+  measureFormat?: (v: number) => string
+  /** Quale % mostrare come principale nella misura. */
+  pctMode?: PctMode
+  /** Modalità Misura (pulsante accanto ai periodi): il trascinamento misura invece di ingrandire. */
+  measureMode?: boolean
 }
 
 // Schermo touch (telefono, tablet): cambia solo il suggerimento su come ingrandire.
@@ -58,7 +71,7 @@ function valueAt(points: LineSeries['points'], date: string): number | undefined
  * Grafico a linee in SVG: griglia leggera, etichette a fine linea, legenda e lettura con il mirino al passaggio del dito/mouse.
  * Ingrandimento di un tratto: col mouse si trascina sul grafico, sul telefono si allargano due dita; doppio clic o "Mostra tutto" per tornare.
  */
-export function LineChart({ series, format, tickFormat = format, height = 220, zero = false, label, bands: allBands = [] }: Props) {
+export function LineChart({ series, format, tickFormat = format, height = 220, zero = false, label, bands: allBands = [], measure, measureFormat = format, pctMode = 'twr', measureMode = false }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
   const [hover, setHover] = useState<number | null>(null)
@@ -68,6 +81,12 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   const [drag, setDrag] = useState<[number, number] | null>(null)
   const pointers = useRef(new Map<number, number>())
   const pinch = useRef<{ dist: number; anchor: number; start: ZoomRange } | null>(null)
+  // Tratto misurato (come date, legato al periodo come lo zoom) e se lo si sta ancora trascinando.
+  const [measState, setMeasState] = useState<{ period: string; range: [string, string] } | null>(null)
+  const measDrag = useRef<{ start: string; id: number } | null>(null)
+  const [measuring, setMeasuring] = useState(false)
+  const longPress = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; id: number } | null>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
   // Altezza massima vista della legenda: mentre si leggono i valori va a capo, e il grafico non deve saltare a ogni passaggio.
   const legend = useRef<HTMLUListElement>(null)
   const [legendH, setLegendH] = useState(0)
@@ -78,6 +97,16 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
     const h = legend.current?.offsetHeight ?? 0
     if (h > legendH) setLegendH(h)
   })
+
+  // Durante la misura col dito la pagina non deve scorrere (il primo movimento dopo la pressione lunga si può ancora bloccare).
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el) return
+    const stop = (e: TouchEvent) => { if (measDrag.current && e.cancelable) e.preventDefault() }
+    el.addEventListener('touchmove', stop, { passive: false })
+    return () => el.removeEventListener('touchmove', stop)
+  })
+  useEffect(() => () => { if (longPress.current) clearTimeout(longPress.current.timer) }, [])
 
   useEffect(() => {
     const el = box.current
@@ -92,6 +121,8 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   const periodKey = `${allDates[0]}|${allDates.at(-1)}`
   const zoom = zoomState?.period === periodKey ? zoomState.range : null
   const setZoom = (range: [string, string] | null) => setZoomState(range ? { period: periodKey, range } : null)
+  const measured = measState?.period === periodKey ? measState.range : null
+  const setMeasured = (range: [string, string] | null) => setMeasState(range ? { period: periodKey, range } : null)
   if (!allDates.length) return <div ref={box} className="muted small">Nessun dato nel periodo.</div>
 
   const z0 = zoom ? allDates.indexOf(zoom[0]) : -1
@@ -138,17 +169,51 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
     const [a, b] = [...pointers.current.values()].map(toPx)
     pinch.current = { dist: Math.max(20, Math.abs(a! - b!)), anchor: v0 + toIdx((a! + b!) / 2), start: view }
   }
+  const cancelLongPress = () => {
+    if (longPress.current) clearTimeout(longPress.current.timer)
+    longPress.current = null
+  }
+  const dateAtPx = (px: number) => dates[toIdx(px)]!
+  const startMeasure = (id: number, clientX: number) => {
+    const d = dateAtPx(toPx(clientX))
+    measDrag.current = { start: d, id }
+    setMeasuring(true)
+    setMeasured([d, d])
+  }
   const onDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     // Il trascinamento continua anche uscendo dal grafico (alcuni browser possono rifiutare: non è grave).
     try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* niente */ }
     pointers.current.set(e.pointerId, e.clientX)
     if (pointers.current.size === 2) {
+      cancelLongPress()
+      measDrag.current = null
+      setMeasuring(false)
       setHover(null)
       setDrag(null)
       startPinch()
       return
     }
-    if (e.pointerType === 'mouse' && e.button === 0) setDrag([toPx(e.clientX), toPx(e.clientX)])
+    const g = gestureFor({ pointerType: e.pointerType, button: e.button, shiftKey: e.shiftKey, measureMode })
+    if (g === 'measure') startMeasure(e.pointerId, e.clientX)
+    else {
+      // Un clic o un tocco fuori dalla misura la toglie.
+      setMeasured(null)
+      if (g === 'zoom') setDrag([toPx(e.clientX), toPx(e.clientX)])
+      else if (e.pointerType !== 'mouse') {
+        // Dito fermo per mezzo secondo: si passa alla misura da quel punto.
+        const { pointerId, clientX } = e
+        cancelLongPress()
+        longPress.current = {
+          x: clientX,
+          id: pointerId,
+          timer: setTimeout(() => {
+            longPress.current = null
+            startMeasure(pointerId, clientX)
+            navigator.vibrate?.(10)
+          }, LONG_PRESS_MS),
+        }
+      }
+    }
     onMove(e.clientX)
   }
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
@@ -158,11 +223,23 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
       setView(pinchRange(pinch.current.start, pinch.current.anchor, Math.abs(a! - b!) / pinch.current.dist, allDates.length))
       return
     }
+    if (longPress.current?.id === e.pointerId && Math.abs(e.clientX - longPress.current.x) > LONG_PRESS_TOLERANCE_PX) cancelLongPress()
+    if (measDrag.current?.id === e.pointerId) {
+      const [a, b] = [measDrag.current.start, dateAtPx(toPx(e.clientX))]
+      setMeasured(a <= b ? [a, b] : [b, a])
+    }
     if (drag) setDrag([drag[0], toPx(e.clientX)])
     onMove(e.clientX)
   }
   const onUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     pointers.current.delete(e.pointerId)
+    if (longPress.current?.id === e.pointerId) cancelLongPress()
+    if (measDrag.current?.id === e.pointerId) {
+      measDrag.current = null
+      setMeasuring(false)
+      // Solo un clic (nessun tratto): niente misura.
+      if (measured && measured[0] === measured[1]) setMeasured(null)
+    }
     if (pointers.current.size < 2) pinch.current = null
     if (drag) {
       if (Math.abs(drag[1] - drag[0]) > 8) {
@@ -181,6 +258,23 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   for (let i = 1; i < ends.length; i++) if (ends[i]!.ly - ends[i - 1]!.ly < 14) ends[i]!.ly = ends[i - 1]!.ly + 14
 
   const hd = hover !== null ? dates[hover]! : null
+
+  // Misura: con la funzione data dal grafico, altrimenti sulla prima linea.
+  const measureFn = measure ?? ((a: string, b: string) => (all[0] ? lineChange(all[0].points, a, b, zero ? 'return' : 'value') : null))
+  const mi0 = measured ? idx.get(measured[0]) : undefined
+  const mi1 = measured ? idx.get(measured[1]) : undefined
+  const meas = measured && mi0 !== undefined && mi1 !== undefined ? measureFn(measured[0], measured[1]) : null
+  const showMeas = meas && mi0 !== undefined && mi1 !== undefined && (mi1 > mi0 || measuring) ? { m: meas, i0: mi0, i1: mi1 } : null
+  // Variazione del tratto visibile dopo uno zoom.
+  const zoomMeas = view ? measureFn(dates[0]!, dates.at(-1)!) : null
+  const mainLine = visible[0]
+  // Riquadro in alto sulla fascia, oppure in basso se la linea lì passa soprattutto nella metà alta.
+  const boxBelow = showMeas && mainLine
+    ? (() => {
+        const ys = mainLine.points.filter(p => { const i = idx.get(p.date); return i !== undefined && i >= showMeas.i0 && i <= showMeas.i1 }).map(p => y(p.v))
+        return ys.length > 0 && ys.reduce((t, v) => t + v, 0) / ys.length < (top + bottom) / 2
+      })()
+    : false
 
   return (
     <div className="chart" ref={box}>
@@ -201,12 +295,15 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
           )
         })}
       </ul>
+      <div className="chart-plot">
       <svg
         width={width}
         height={height}
         role="img"
         aria-label={label}
-        className={drag ? 'dragging' : undefined}
+        ref={svgRef}
+        className={[drag ? 'dragging' : '', measureMode || measuring ? 'measuring' : ''].filter(Boolean).join(' ') || undefined}
+        onContextMenu={e => { if (measuring || longPress.current) e.preventDefault() }}
         onPointerMove={onPointerMove}
         onPointerDown={onDown}
         onPointerUp={onUp}
@@ -258,6 +355,17 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
         {drag && Math.abs(drag[1] - drag[0]) > 8 && (
           <rect x={Math.min(...drag)} y={top} width={Math.abs(drag[1] - drag[0])} height={bottom - top} className="chart-select" />
         )}
+        {showMeas && (
+          <g className={`chart-measure ${(mainPct(showMeas.m, pctMode) ?? showMeas.m.change) >= 0 ? 'up' : 'down'}`}>
+            <rect x={x(showMeas.i0)} y={top} width={Math.max(1, x(showMeas.i1) - x(showMeas.i0))} height={bottom - top} className="chart-measure-band" />
+            <line x1={x(showMeas.i0)} x2={x(showMeas.i0)} y1={top} y2={bottom} className="chart-measure-edge" />
+            <line x1={x(showMeas.i1)} x2={x(showMeas.i1)} y1={top} y2={bottom} className="chart-measure-edge" />
+            {mainLine && [showMeas.i0, showMeas.i1].map(i => {
+              const v = valueAt(mainLine.points, dates[i]!)
+              return v === undefined ? null : <circle key={i} cx={x(i)} cy={y(v)} r={4.5} className="chart-measure-dot" />
+            })}
+          </g>
+        )}
         {hd && (
           <g>
             <line x1={x(hover!)} x2={x(hover!)} y1={top} y2={bottom} className="chart-cross" />
@@ -268,16 +376,81 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
           </g>
         )}
       </svg>
+      {showMeas && (
+        <MeasureBox
+          m={showMeas.m}
+          format={measureFormat}
+          pctMode={pctMode}
+          below={boxBelow}
+          center={Math.min(width - 126, Math.max(126, (x(showMeas.i0) + x(showMeas.i1)) / 2))}
+          onClose={measuring ? undefined : () => setMeasured(null)}
+        />
+      )}
+      </div>
       <p className="chart-zoom small muted">
         {view ? (
           <>
-            Ingrandito: {fmtDay(dates[0]!)} – {fmtDay(dates.at(-1)!)}{' '}
+            Ingrandito: {fmtDay(dates[0]!)} – {fmtDay(dates.at(-1)!)}
+            {zoomMeas && <ZoomChange m={zoomMeas} format={measureFormat} pctMode={pctMode} />}{' '}
             <button type="button" className="linklike chart-zoom-reset" onClick={() => setZoom(null)}>Mostra tutto</button>
           </>
+        ) : measureMode ? (
+          <>Misura attiva: trascina sul grafico da un giorno all'altro.</>
         ) : (
-          <>{coarse ? 'Allarga due dita sul grafico per ingrandire un tratto.' : 'Trascina sul grafico per ingrandire un tratto.'}</>
+          <>{coarse
+            ? 'Allarga due dita per ingrandire un tratto. Per misurarlo tieni premuto e trascina, o usa «Misura».'
+            : 'Trascina sul grafico per ingrandire un tratto, Shift + trascina per misurarlo.'}</>
         )}
       </p>
     </div>
+  )
+}
+
+const signed = (v: number, format: (v: number) => string) => (v > 0 ? '+' : '') + format(v)
+const pctText = (v: number | null) => (v === null ? null : pct(v))
+const toneOf = (v: number | null | undefined) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '' : v > 0 ? 'pos' : 'neg')
+
+/** Riquadro della misura: inizio, fine, variazione in € e in %, versamenti del tratto. */
+function MeasureBox({ m, format, pctMode, below, center, onClose }: {
+  m: PeriodChange
+  format: (v: number) => string
+  pctMode: PctMode
+  below: boolean
+  center: number
+  onClose?: () => void
+}) {
+  const p = mainPct(m, pctMode)
+  const isReturnLine = m.simplePct === null && m.flows === null
+  return (
+    <div className={`chart-measure-box${below ? ' below' : ''}`} style={{ left: center }} role="status" aria-live="polite">
+      {onClose && <button type="button" className="chart-measure-close" onClick={onClose} aria-label="Chiudi la misura">✕</button>}
+      <div className="chart-measure-dates">{fmtDay(m.from.date)} → {fmtDay(m.to.date)} · {m.days} {m.days === 1 ? 'giorno' : 'giorni'}</div>
+      <div className="chart-measure-ends"><b>{format(m.from.v)}</b> → <b>{format(m.to.v)}</b></div>
+      <div className="chart-measure-main">
+        {!isReturnLine && <b className={toneOf(m.change)}>{signed(m.change, format)}</b>}
+        {p !== null && <b className={toneOf(p)}>{pctText(p)}</b>}
+        {pctMode === 'both' && m.simplePct !== null && <span className="muted">semplice {pctText(m.simplePct)}</span>}
+      </div>
+      {hasFlows(m) && (
+        <div className="muted">
+          {m.flows! >= 0 ? 'Versati' : 'Prelevati'} {signed(m.flows!, format)} · guadagno <b className={toneOf(m.gain)}>{signed(m.gain!, format)}</b>
+          {pctMode !== 'simple' && m.twrPct !== null && <><br />% al netto dei versamenti</>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Dopo uno zoom: variazione del tratto visibile accanto alle date. */
+function ZoomChange({ m, format, pctMode }: { m: PeriodChange; format: (v: number) => string; pctMode: PctMode }) {
+  const p = mainPct(m, pctMode)
+  const isReturnLine = m.simplePct === null && m.flows === null
+  return (
+    <>
+      {' · '}
+      {!isReturnLine && <b className={toneOf(m.change)}>{signed(m.change, format)}</b>}
+      {p !== null && <>{!isReturnLine && ' '}<b className={toneOf(p)}>({pctText(p)})</b></>}
+      {hasFlows(m) && <> · {m.flows! >= 0 ? 'versamenti' : 'prelievi'} {signed(m.flows!, format)}</>}
+    </>
   )
 }
