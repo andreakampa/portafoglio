@@ -61,7 +61,7 @@ function KpiRow({ c }: { c: Ready }) {
   return (
     <div className="kpis overview-kpis">
       <Kpi label="Valore" value={eur(k.valueEur)} hint={`${eur(k.dayEur, true)} oggi${k.dayPct == null ? '' : ` (${pct(k.dayPct)})`}`} />
-      <Kpi label="Risultato non realizzato" value={eur(k.unrealizedEur, true)} className={tone(k.unrealizedEur)} hint={`su ${eur(k.investedEur)} investiti`} />
+      <Kpi label="Risultato non realizzato" value={eur(k.unrealizedEur, true)} className={tone(k.unrealizedEur)} hint={`su ${eur(k.investedEur)} investiti · cambio di oggi, come IBKR`} />
       <Kpi label={`Realizzato ${THIS_YEAR}`} value={eur(k.realizedYearEur, true)} className={tone(k.realizedYearEur)} hint="plus meno minus dell'anno" />
       <Kpi label={dichiarativo ? `Imposta da versare ${THIS_YEAR}` : `Imposta trattenuta ${THIS_YEAR}`} value={eur(k.taxYearEur)} hint="stima sulle vendite dell'anno" />
     </div>
