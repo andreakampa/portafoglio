@@ -1,4 +1,5 @@
-/* Veste grafica "E": giorno = carta e inchiostro, sera = ardesia con verde acqua.
+/* Veste grafica "E": giorno = carta e inchiostro, sera = quasi nero neutro (spunto IBKR) con accento oro del logo;
+   verde e rosso solo per guadagni e perdite.
    Stessi caratteri nei due temi (titoli Source Serif 4, testo e numeri Inter): cambiano solo i colori.
    Tema: automatico (segue il dispositivo) o scelto nelle Impostazioni (data-theme su <html>). */
 
@@ -35,38 +36,38 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b1416; --surface: #131d20; --surface-2: #1b272b; --border: #2a3a3f;
-    --text: #e2e8ea; --muted: #93a3a8;
-    --primary: #2bb5a8; --primary-text: #062421; --danger: #ff6b6d; --success: #3ccf74;
-    --nav-bg: #0b1416; --nav-fg: #93a3a8; --nav-on: #ffffff; --nav-on-bg: rgb(43 181 168 / 18%);
-    --pos: #3ccf74; --neg: #ff6b6d; --warn-bg: #2a2112; --warn-border: #8a6420; --alert: #ff8a3d;
-    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --chart-grid: #2a3a3f; --chart-axis: #3b4d53;
+    --bg: #121219; --surface: #1a1a23; --surface-2: #23232e; --border: #2e2e3a;
+    --text: #ececf1; --muted: #9b9bab;
+    --primary: #f4b942; --primary-text: #1a1405; --danger: #ff5c5c; --success: #2fc27a;
+    --nav-bg: #121219; --nav-fg: #9b9bab; --nav-on: #ffffff; --nav-on-bg: rgb(244 185 66 / 14%);
+    --pos: #2fc27a; --neg: #ff5c5c; --warn-bg: #2a2112; --warn-border: #8a6420; --alert: #ff8a3d;
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --chart-grid: #2a2a35; --chart-axis: #3e3e4b;
     --buy: #8dbaff; --buy-bg: rgb(91 157 255 / 16%);
     --sell: #ffb873; --sell-bg: rgb(255 159 67 / 16%);
     --short: #c8adff; --short-bg: rgb(177 140 255 / 18%); --short-line: #8f6fd6;
     --transfer: #f0c96a; --transfer-bg: rgb(230 184 74 / 16%);
     --dividend: #ff9fc8; --dividend-bg: rgb(255 126 182 / 16%);
     --sim: #7fd8ff; --sim-bg: rgb(80 190 240 / 16%);
-    --edit: #f2c94c; --delete: #ff6b6d; --delete-line: #5a2a2c;
+    --edit: #f2c94c; --delete: #ff5c5c; --delete-line: #5a2a2c;
     --warn: #f0c96a; --warn-tint: rgb(230 184 74 / 16%);
     --shadow: none;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-    --bg: #0b1416; --surface: #131d20; --surface-2: #1b272b; --border: #2a3a3f;
-    --text: #e2e8ea; --muted: #93a3a8;
-    --primary: #2bb5a8; --primary-text: #062421; --danger: #ff6b6d; --success: #3ccf74;
-    --nav-bg: #0b1416; --nav-fg: #93a3a8; --nav-on: #ffffff; --nav-on-bg: rgb(43 181 168 / 18%);
-    --pos: #3ccf74; --neg: #ff6b6d; --warn-bg: #2a2112; --warn-border: #8a6420; --alert: #ff8a3d;
-    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --chart-grid: #2a3a3f; --chart-axis: #3b4d53;
+    --bg: #121219; --surface: #1a1a23; --surface-2: #23232e; --border: #2e2e3a;
+    --text: #ececf1; --muted: #9b9bab;
+    --primary: #f4b942; --primary-text: #1a1405; --danger: #ff5c5c; --success: #2fc27a;
+    --nav-bg: #121219; --nav-fg: #9b9bab; --nav-on: #ffffff; --nav-on-bg: rgb(244 185 66 / 14%);
+    --pos: #2fc27a; --neg: #ff5c5c; --warn-bg: #2a2112; --warn-border: #8a6420; --alert: #ff8a3d;
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --chart-grid: #2a2a35; --chart-axis: #3e3e4b;
     --buy: #8dbaff; --buy-bg: rgb(91 157 255 / 16%);
     --sell: #ffb873; --sell-bg: rgb(255 159 67 / 16%);
     --short: #c8adff; --short-bg: rgb(177 140 255 / 18%); --short-line: #8f6fd6;
     --transfer: #f0c96a; --transfer-bg: rgb(230 184 74 / 16%);
     --dividend: #ff9fc8; --dividend-bg: rgb(255 126 182 / 16%);
     --sim: #7fd8ff; --sim-bg: rgb(80 190 240 / 16%);
-    --edit: #f2c94c; --delete: #ff6b6d; --delete-line: #5a2a2c;
+    --edit: #f2c94c; --delete: #ff5c5c; --delete-line: #5a2a2c;
     --warn: #f0c96a; --warn-tint: rgb(230 184 74 / 16%);
     --shadow: none;
     color-scheme: dark;

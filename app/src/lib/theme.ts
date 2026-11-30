@@ -3,7 +3,7 @@
 export type ThemePref = 'auto' | 'light' | 'dark'
 
 const KEY = 'ptpro_theme'
-const BAR = { light: '#1f2a2e', dark: '#0b1416' }
+const BAR = { light: '#1f2a2e', dark: '#121219' }
 
 export function readTheme(): ThemePref {
   try {
