@@ -10,7 +10,7 @@ import { Tag } from './Tag'
 
 type Ready = Extract<Computed, { status: 'ready' }>
 
-const RANGE_LABEL: Record<RecentWindow, string> = { '1': 'oggi e ieri', '3': 'ultimi 3 giorni', '7': 'ultimi 7 giorni' }
+const RANGE_LABEL: Record<RecentWindow, string> = { '1': 'oggi e ieri', '3': 'ultimi 3 giorni', '7': 'ultimi 7 giorni', '15': 'ultimi 15 giorni', '30': 'ultimi 30 giorni' }
 
 function dayLabel(date: string, today: string): string {
   if (date === today) return 'oggi'
@@ -58,7 +58,7 @@ export function RecentTradesCard({ c }: { c: Ready }) {
             {list.length > 3 && <span className="muted small">+ {list.length - 3 === 1 ? 'un\'altra' : `altre ${list.length - 3}`}</span>}
           </>
         ) : (
-          <span className="muted small">Nessun acquisto o short negli {RANGE_LABEL[win]}: apri per vedere gli ultimi 7 giorni.</span>
+          <span className="muted small">Nessun acquisto o short negli {RANGE_LABEL[win]}: apri per scegliere un periodo più lungo (fino a 30 giorni).</span>
         )}
       </button>
       {open && <RecentTradesModal all={all} win={win} setWin={setWin} today={today} name={c.options.find(o => o.id === c.selectedId)?.name ?? ''} onClose={() => setOpen(false)} />}
@@ -149,7 +149,7 @@ function RecentTradesModal({ all, win, setWin, today, name, onClose }: {
       <p className="muted small">
         Costo = quantità × prezzo e commissioni, in euro al cambio del giorno dell'operazione. Valore ora = prezzo e cambio di adesso.
         Per gli short la variazione è positiva quando il prezzo scende. Se nel frattempo hai venduto, la riga lo dice e quel pezzo non entra nel non realizzato
-        (si chiude per primo l'acquisto più recente). Solo acquisti e aperture di short, al massimo 7 giorni.
+        (si chiude per primo l'acquisto più recente). Solo acquisti e aperture di short, al massimo 30 giorni.
       </p>
     </Modal>
   )
