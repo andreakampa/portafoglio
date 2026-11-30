@@ -21,15 +21,19 @@ function dayLabel(date: string, today: string): string {
 }
 
 export function RecentTradesCard({ c }: { c: Ready }) {
-  const [win, setWin] = useViewPref<RecentWindow>('recentTrades', RECENT_WINDOWS, '3')
   const [open, setOpen] = useState(false)
   const today = localToday()
   const all = useMemo(() => {
     const quotes = Object.fromEntries(c.rows.filter(r => r.price != null).map(r => [r.symbol, { price: r.price!, currency: r.currency }]))
     return recentTrades(c.portfolio, c.fx, quotes, c.latestFx, today)
   }, [c.portfolio, c.fx, c.rows, c.latestFx, today])
+  // Il riquadro mostra gli ultimi 7 giorni; se sono vuoti, gli ultimi 30 (scelta di Andrea).
+  // Il periodo scelto nella finestra resta ricordato solo lì; di partenza è quello del riquadro.
+  const week = inWindow(all, today, 7)
+  const cardWin: RecentWindow = week.length ? '7' : '30'
+  const [win, setWin] = useViewPref<RecentWindow>('recentTrades', RECENT_WINDOWS, cardWin)
   if (!all.length) return null
-  const list = inWindow(all, today, Number(win))
+  const list = week.length ? week : all
   const tot = recentTotals(list)
 
   return (
@@ -45,7 +49,7 @@ export function RecentTradesCard({ c }: { c: Ready }) {
               <b className={tone(tot.unrealizedEur)}>{eur(tot.unrealizedEur, true)}</b> <span className={tone(tot.unrealizedEur)}>{pct(tot.unrealizedPct)}</span>
             </span>
             <span className="muted small">
-              {RANGE_LABEL[win]} · {list.length === 1 ? '1 operazione' : `${list.length} operazioni`} · P&amp;L non realizzato
+              {RANGE_LABEL[cardWin]} · {list.length === 1 ? '1 operazione' : `${list.length} operazioni`} · P&amp;L non realizzato
             </span>
             <ul className="top-list">
               {list.slice(0, 3).map(t => (
@@ -58,7 +62,7 @@ export function RecentTradesCard({ c }: { c: Ready }) {
             {list.length > 3 && <span className="muted small">+ {list.length - 3 === 1 ? 'un\'altra' : `altre ${list.length - 3}`}</span>}
           </>
         ) : (
-          <span className="muted small">Nessun acquisto o short negli {RANGE_LABEL[win]}: apri per scegliere un periodo più lungo (fino a 30 giorni).</span>
+          <span className="muted small">Nessun acquisto o short negli {RANGE_LABEL[cardWin]}: apri per scegliere un periodo più lungo (fino a 30 giorni).</span>
         )}
       </button>
       {open && <RecentTradesModal all={all} win={win} setWin={setWin} today={today} name={c.options.find(o => o.id === c.selectedId)?.name ?? ''} onClose={() => setOpen(false)} />}
