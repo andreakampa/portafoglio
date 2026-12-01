@@ -31,3 +31,24 @@ export function pinchRange(start: ZoomRange, anchor: number, scale: number, n: n
   const b = Math.min(n - 1, a + Math.round(span))
   return a === 0 && b === n - 1 ? null : [a, b]
 }
+
+// Misura di un tratto (Shift + trascina col mouse, pulsante "Misura", pressione lunga sul telefono).
+
+/** Pressione lunga per iniziare a misurare col dito (circa mezzo secondo, come su TradingView). */
+export const LONG_PRESS_MS = 500
+/** Spostamento del dito oltre il quale non è più una pressione lunga ma uno scorrimento o una lettura. */
+export const LONG_PRESS_TOLERANCE_PX = 10
+
+export type Gesture = 'zoom' | 'measure' | 'read'
+
+/**
+ * Cosa fa il trascinamento appena iniziato. Mouse: Shift o modalità Misura → misura, altrimenti ingrandisce.
+ * Dito o penna: con la modalità Misura misura subito; senza, legge i valori (la pressione lunga passa poi alla misura).
+ */
+export function gestureFor(p: { pointerType: string; button: number; shiftKey: boolean; measureMode: boolean }): Gesture {
+  if (p.pointerType === 'mouse') {
+    if (p.button !== 0) return 'read'
+    return p.shiftKey || p.measureMode ? 'measure' : 'zoom'
+  }
+  return p.measureMode ? 'measure' : 'read'
+}

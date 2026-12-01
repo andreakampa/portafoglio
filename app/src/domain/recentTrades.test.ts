@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RawPortfolio } from './engine/portfolio'
-import { inWindow, recentTotals, recentTrades, windowStart } from './recentTrades'
+import { inWindow, RECENT_WINDOWS, recentTotals, recentTrades, windowStart } from './recentTrades'
 
 const fx = (cur: string) => (cur === 'USD' ? 1.25 : undefined)
 const TODAY = '2026-11-23' // lunedì
@@ -36,17 +36,28 @@ describe('operazioni recenti', () => {
     expect(t.unrealizedEur).toBeCloseTo(49)
   })
 
-  it('oltre 7 giorni, vendite, trasferimenti e date future restano fuori', () => {
+  it('oltre 30 giorni, vendite, trasferimenti e date future restano fuori', () => {
     const list = recentTrades(
       p({ a: { ticker: 'A', transactions: [
-        { date: '2026-11-15', type: 'buy', qty: 1, price: 10 },
-        { date: '2026-11-16', type: 'buy', qty: 1, price: 10 },
+        { date: '2026-10-23', type: 'buy', qty: 1, price: 10 },
+        { date: '2026-10-24', type: 'buy', qty: 1, price: 10 },
         { date: '2026-11-24', type: 'buy', qty: 1, price: 10 },
         { date: '2026-11-21', type: 'transfer', qty: 1, price: 10 },
       ] } }),
       fx, { A: { price: 10 } }, {}, TODAY,
     )
-    expect(list.map(t => t.date)).toEqual(['2026-11-16'])
+    expect(list.map(t => t.date)).toEqual(['2026-10-24'])
+  })
+
+  it('periodi 1, 3, 7, 15 e 30 giorni: ognuno prende le operazioni dal suo primo giorno in poi', () => {
+    expect(RECENT_WINDOWS).toEqual(['1', '3', '7', '15', '30'])
+    const dates = ['2026-10-24', '2026-11-07', '2026-11-08', '2026-11-16', '2026-11-20', '2026-11-22', '2026-11-23']
+    const list = recentTrades(
+      p({ a: { ticker: 'A', transactions: dates.map(date => ({ date, type: 'buy' as const, qty: 1, price: 10 })) } }),
+      fx, { A: { price: 10 } }, {}, TODAY,
+    )
+    const count = (w: string) => inWindow(list, TODAY, Number(w)).length
+    expect(RECENT_WINDOWS.map(count)).toEqual([2, 3, 4, 5, 7])
   })
 
   it('comprata e rivenduta nella settimana: risultato incassato, fuori dal non realizzato', () => {
