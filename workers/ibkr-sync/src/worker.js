@@ -1,5 +1,6 @@
 // ibkr-sync — ogni mattina scarica il report Flex di IBKR e aggiorna il portafoglio su Firebase.
 // Ogni 15 minuti controlla anche le soglie di prezzo delle watchlist e manda le notifiche push.
+// Ogni notte salva una copia di sicurezza di tutto il database in Cloudflare KV (binding BACKUPS).
 // Nessun indirizzo pubblico: parte solo dal cron di Cloudflare (vedi wrangler.jsonc).
 //
 // Secret (wrangler secret put …), mai nel repository:
@@ -18,6 +19,7 @@ import { parseYahoo } from '../../../app/src/lib/prices.ts'
 import { sendPush } from '../../../app/src/lib/webpush.ts'
 
 const ALERTS_CRON = '*/15 * * * *'
+const BACKUP_CRON = '30 2 * * *'
 // Indirizzo relativo: il service worker lo apre dentro l'app da cui ci si è iscritti (GitHub Pages o miogruzzolo.pages.dev).
 const WATCHLIST_URL = '#/watchlist'
 
@@ -161,6 +163,51 @@ export async function sync(env, { xml } = {}) {
   return summary
 }
 
+// ── Copia di sicurezza notturna ──────────────────────────────────────────────
+// Tutto il database così com'è (i dati degli amici restano cifrati: il Worker non ha le loro chiavi).
+// Le copie giornaliere si cancellano da sole dopo 31 giorni; quella del primo del mese resta 400 giorni.
+// Il file non viene letto né interpretato (il piano gratuito dà pochi millisecondi di calcolo): si copia e basta.
+const DAY = 86400
+export const BACKUP_DAILY_TTL = 31 * DAY
+export const BACKUP_MONTHLY_TTL = 400 * DAY
+const KV_MAX_BYTES = 25 * 1024 * 1024
+
+/** Nomi delle copie da salvare per quel giorno (UTC): sempre la giornaliera, il primo del mese anche la mensile. */
+export function backupKeys(now = new Date()) {
+  const day = now.toISOString().slice(0, 10)
+  const keys = [{ key: `giornaliero/${day}.json`, ttl: BACKUP_DAILY_TTL }]
+  if (day.endsWith('-01')) keys.push({ key: `mensile/${day.slice(0, 7)}.json`, ttl: BACKUP_MONTHLY_TTL })
+  return keys
+}
+
+export async function runBackup(env, now = new Date()) {
+  const sa = env.EMULATOR === '1' ? null : JSON.parse(env.FIREBASE_SA)
+  const token = sa ? await accessToken(sa) : null
+  const db = database(env, token)
+  const keys = backupKeys(now)
+  try {
+    if (!env.BACKUPS) throw new Error('Manca il binding BACKUPS (KV) in wrangler.jsonc')
+    const base = env.DB_URL.replace(/\/+$/, '')
+    const ns = env.DB_NS ? `?ns=${env.DB_NS}` : ''
+    const auth = env.EMULATOR === '1' ? { Authorization: 'Bearer owner' } : { Authorization: `Bearer ${token}` }
+    const r = await fetch(`${base}/.json${ns}`, { headers: auth })
+    if (!r.ok) throw new Error(`Lettura del database: HTTP ${r.status}`)
+    const body = await r.arrayBuffer()
+    if (body.byteLength < 2 || new TextDecoder().decode(body.slice(0, 1)) !== '{') throw new Error('Il database è arrivato vuoto o non valido')
+    if (body.byteLength > KV_MAX_BYTES) throw new Error(`Database troppo grande per una copia in KV (${body.byteLength} byte)`)
+    for (const { key, ttl } of keys) {
+      await env.BACKUPS.put(key, body, { expirationTtl: ttl, metadata: { at: now.toISOString(), bytes: body.byteLength } })
+    }
+    const state = { ok: true, at: now.toISOString(), keys: keys.map(k => k.key), bytes: body.byteLength }
+    await db.put('backup_state', state)
+    return state
+  } catch (e) {
+    const state = { ok: false, at: now.toISOString(), error: String(e.message).slice(0, 300) }
+    await db.put('backup_state', state).catch(() => {})
+    throw e
+  }
+}
+
 // ── Avvisi di prezzo ─────────────────────────────────────────────────────────
 async function quote(symbol) {
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`, {
@@ -181,7 +228,7 @@ export async function runAlerts(env) {
   const token = sa ? await accessToken(sa) : null
   if (sa) used++
   const db = database(env, token)
-  const vapid = { publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE, subject: 'https://andreakampa.github.io/portafoglio/' }
+  const vapid = { publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE, subject: 'https://miogruzzolo.pages.dev/' }
   const report = { users: 0, checked: 0, symbols: 0, hits: [], sent: 0, removed: 0, skipped: 0 }
 
   const users = Object.keys((await db.get('users', 'shallow=true')) ?? {})
@@ -245,6 +292,10 @@ export async function runAlerts(env) {
 
 export default {
   async scheduled(event, env, ctx) {
+    if (event.cron === BACKUP_CRON) {
+      ctx.waitUntil(runBackup(env).then(r => console.log(JSON.stringify(r))).catch(e => console.error('Backup fallito:', e.message)))
+      return
+    }
     if (event.cron === ALERTS_CRON) {
       ctx.waitUntil(runAlerts(env).then(r => console.log(JSON.stringify(r))).catch(e => console.error('Avvisi falliti:', e.message)))
       return

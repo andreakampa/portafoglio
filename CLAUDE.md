@@ -6,8 +6,8 @@ Regole fiscali applicate dal motore: [docs/regole-fiscali.md](docs/regole-fiscal
 ## Come lavoriamo
 - Rispondi in **italiano**, semplice: Andrea non è uno sviluppatore e vuole che tutto sia automatico (niente passi a mano se evitabili).
 - **Mai committare senza test verdi.** Ogni modifica: branch → test → commit → PR → OK di Andrea → unione su `main`.
-- Unire su `main` = pubblicare: GitHub Actions (`.github/workflows/pages.yml`) rifà test e build e pubblica su GitHub Pages
-  il sito attuale (`/portafoglio/`). La v2 (Gruzzolo) è su
+- Unire su `main` = pubblicare: GitHub Actions (`.github/workflows/pages.yml`) rifà i test; su GitHub Pages (`/portafoglio/`)
+  resta solo una pagina che rimanda a Gruzzolo (sito vecchio chiuso il 04/12/2026). Gruzzolo è su
   https://miogruzzolo.pages.dev: Cloudflare Pages la ricompila da solo a ogni unione su main (`npm run build:gruzzolo`). Su questo repository l'auto-merge non è abilitato.
 - **Dati veri su Firebase:** prima un backup (`firebase database:get / -o .backup/database-<data>.json`), poi modifiche
   solo con l'OK esplicito di Andrea. Mostra prima cosa cambierà.
@@ -16,11 +16,9 @@ Regole fiscali applicate dal motore: [docs/regole-fiscali.md](docs/regole-fiscal
 ## Struttura
 | Percorso | Cosa |
 |---|---|
-| `index.html`, `js/`, `css/` | sito attuale (JS vanilla), ancora usato per inserire movimenti |
-| `app/` | v2: Vite + React + TypeScript + PWA. `src/domain/` motore puro con test, `src/pages/` schermate |
+| `app/` | Gruzzolo: Vite + React + TypeScript + PWA. `src/domain/` motore puro con test, `src/pages/` schermate |
 | `workers/finance-proxy` | proxy Yahoo/cambi + `/chat` Gemini (chiave dell'utente). Solo il sito pubblicato (in locale la v2 passa da `/__proxy` di Vite), limite al minuto per IP |
-| `workers/ibkr-relay` | relay Flex IBKR per il browser |
-| `workers/ibkr-sync` | cron giornaliero 06:00 UTC: report Flex → portafoglio IBKR su Firebase; cron ogni 15 min: soglie delle watchlist → notifiche push (secret su Cloudflare) |
+| `workers/ibkr-sync` | cron giornaliero 06:00 UTC: report Flex → portafoglio IBKR su Firebase; cron ogni 15 min: soglie delle watchlist → notifiche push; cron 02:30 UTC: copia del database in KV `BACKUPS` (31 giorni + mensili) (secret su Cloudflare) |
 | `database.rules.json`, `tests/rules.test.mjs` | regole Firebase (inviti monouso, membri, admin) e loro test |
 | `tools/` | confronti e riconciliazioni sui dati del backup locale |
 | `.backup/` | backup e report con dati personali: **escluso da git**, mai pubblicarlo |

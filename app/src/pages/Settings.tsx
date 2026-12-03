@@ -6,7 +6,7 @@ import { CacheCard, PasswordCard } from '../components/AccountCards'
 import { InvitesCard, PortfoliosCard } from '../components/PortfolioAdmin'
 import { MembersCard, MyDataCard } from '../components/AccountLifecycle'
 import { PrivacyText } from '../components/PrivacyText'
-import { OLD_SITE_URL } from '../lib/site'
+import { BackupCard } from '../components/BackupCard'
 
 export function Settings() {
   const { signOut } = useAuth()
@@ -41,6 +41,7 @@ export function Settings() {
       {isAdmin && <InvitesCard />}
       {isAdmin && <MembersCard />}
       <MyDataCard />
+      {isAdmin && <BackupCard />}
       <CacheCard />
       <details className="card privacy-box">
         <summary><h2 style={{ display: 'inline' }}>Privacy</h2> <span className="muted small">dove stanno i tuoi dati e chi può leggerli</span></summary>
@@ -51,12 +52,6 @@ export function Settings() {
         <p className="muted">
           Nuova app {__APP_VERSION__}.
         </p>
-        {/* Il sito vecchio non sa leggere i dati cifrati degli invitati: il collegamento serve solo all'amministratore. */}
-        {isAdmin && (
-          <a className="btn btn-ghost" href={`${OLD_SITE_URL}#settings`}>
-            Impostazioni del sito attuale
-          </a>
-        )}
       </div>
     </section>
   )

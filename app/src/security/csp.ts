@@ -48,3 +48,25 @@ export function buildCsp(directives: Record<string, string[]> = CSP_DIRECTIVES):
     .map(([name, values]) => `${name} ${values.join(' ')}`)
     .join('; ')
 }
+
+/**
+ * Intestazioni di sicurezza per Cloudflare Pages (file `_headers` creato alla build da vite.config.ts).
+ * A differenza del <meta>, l'intestazione vera permette anche `frame-ancestors`: nessun altro sito può
+ * mostrare Gruzzolo dentro una sua pagina (per farti cliccare dove non vuoi).
+ */
+export const SECURITY_HEADERS: Record<string, string> = {
+  'Content-Security-Policy': `${buildCsp()}; frame-ancestors 'none'`,
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  // Ai siti esterni (loghi, prezzi) non si dice da quale pagina arriva la richiesta.
+  'Referrer-Policy': 'same-origin',
+  // L'app non usa fotocamera, microfono, posizione, pagamenti né dispositivi USB.
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+}
+
+/** Contenuto del file `_headers` di Cloudflare Pages: le stesse intestazioni su tutte le pagine. */
+export function buildHeadersFile(headers: Record<string, string> = SECURITY_HEADERS): string {
+  return ['/*', ...Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`)].join('\n') + '\n'
+}

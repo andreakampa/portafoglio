@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCsp, CSP_DIRECTIVES } from './csp'
+import { buildCsp, buildHeadersFile, CSP_DIRECTIVES, SECURITY_HEADERS } from './csp'
 
 describe('Content Security Policy', () => {
   const csp = buildCsp()
@@ -28,5 +28,24 @@ describe('Content Security Policy', () => {
   it('permette i siti dei loghi usati da TickerLogo', () => {
     const img = directive('img-src')
     for (const host of ['financialmodelingprep.com', 'assets.parqet.com', 'eodhd.com']) expect(img).toContain(`https://${host}`)
+  })
+})
+
+describe('Intestazioni di Cloudflare Pages (_headers)', () => {
+  const file = buildHeadersFile()
+
+  it('vale per tutte le pagine e vieta di mostrare il sito dentro altri siti', () => {
+    expect(file.startsWith('/*\n')).toBe(true)
+    expect(file).toContain("frame-ancestors 'none'")
+    expect(file).toContain('  X-Frame-Options: DENY\n')
+    expect(file).toContain('  X-Content-Type-Options: nosniff\n')
+  })
+
+  it('usa la stessa Content Security Policy del <meta>', () => {
+    expect(SECURITY_HEADERS['Content-Security-Policy']?.startsWith(buildCsp())).toBe(true)
+  })
+
+  it('ogni intestazione sta su una riga sola', () => {
+    for (const v of Object.values(SECURITY_HEADERS)) expect(v).not.toMatch(/[\r\n]/)
   })
 })

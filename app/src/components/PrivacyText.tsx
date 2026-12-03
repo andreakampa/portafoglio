@@ -1,5 +1,5 @@
 // Informativa privacy per chi viene invitato (piano di cifratura, passo 6). Testo semplice, da aggiornare se cambia
-// qualcosa su dove stanno i dati (Firebase, Cloudflare, GitHub Pages) o su chi può leggerli.
+// qualcosa su dove stanno i dati (Firebase, Cloudflare) o su chi può leggerli.
 
 export const PRIVACY_UPDATED = '26 novembre 2026'
 
@@ -39,8 +39,10 @@ export function PrivacyText() {
       <h3>Dove stanno</h3>
       <ul>
         <li><b>Google Firebase</b>, server in Belgio (Unione Europea): account e dati (questi ultimi cifrati).</li>
-        <li><b>Cloudflare</b>: passano di qui le richieste dei prezzi dei titoli (vede quali titoli, non quanti ne hai) e il controllo delle soglie per le notifiche.</li>
-        <li><b>GitHub Pages</b>: ospita le pagine del sito, non i tuoi dati.</li>
+        <li>
+          <b>Cloudflare</b>: ospita le pagine del sito; passano di qui le richieste dei prezzi dei titoli (vede quali titoli, non quanti ne hai) e il
+          controllo delle soglie per le notifiche. Qui sta anche la copia di sicurezza notturna del database, con i tuoi dati ancora cifrati.
+        </li>
         <li>
           <b>Assistente AI</b>: solo se lo usi tu, con una chiave Gemini tua. Quello che scegli di mandare va a Google Gemini, senza passare da Andrea.
         </li>
@@ -49,6 +51,7 @@ export function PrivacyText() {
       <h3>Per quanto tempo</h3>
       <ul>
         <li>Finché sei iscritto. Puoi cancellare tutto quando vuoi da Impostazioni → <b>Elimina il mio account</b>: si cancella subito.</li>
+        <li>Le copie di sicurezza notturne si tengono 30 giorni: dopo una cancellazione i tuoi dati (cifrati) spariscono anche da lì entro 30 giorni.</li>
         <li>
           Se Andrea sospende il tuo accesso, vedi un avviso a ogni accesso, puoi solo consultare i dati e hai <b>30 giorni</b> per scaricarli;
           poi vengono cancellati.

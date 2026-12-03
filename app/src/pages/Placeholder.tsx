@@ -1,4 +1,4 @@
-import { OLD_SITE_URL } from '../lib/site'
+import { Link } from 'react-router'
 
 export function Placeholder({ title, what }: { title: string; what: string }) {
   return (
@@ -8,10 +8,9 @@ export function Placeholder({ title, what }: { title: string; what: string }) {
       </header>
       <div className="card">
         <p>{what}</p>
-        <p className="muted">Questa sezione è in costruzione. Nel frattempo usa il sito attuale.</p>
-        <a className="btn btn-ghost" href={OLD_SITE_URL}>
-          Apri il sito attuale
-        </a>
+        <Link className="btn btn-ghost" to="/">
+          Torna alla Panoramica
+        </Link>
       </div>
     </section>
   )
