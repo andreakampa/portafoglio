@@ -32,8 +32,8 @@ const x = (v: number | null) => (v === null ? 'oltre 100x' : `${num(v, 2)}x`)
 /** "Se il portafoglio cambia di…": cursore e campo per vedere l'effetto della leva e a quale calo scatta la margin call. */
 export function MarginStress({ m }: { m: MarginSummary }) {
   const [saved, setSaved] = useMaintMarginPct()
-  const [change, setChange] = useState(-20)
-  const [text, setText] = useState('-20')
+  const [change, setChange] = useState(0)
+  const [text, setText] = useState('0')
   if (m.leverage === null) return null
 
   const base: StressBase = { grossEur: m.grossEur, positionsEur: m.positionsEur, equityEur: m.equityEur, maintPct: saved ?? DEFAULT_MAINT_PCT }
