@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { DividendsCard } from '../components/DividendsCard'
+import { ExpiringLossesCard } from '../components/ExpiringLosses'
 import { Issues } from '../components/Issues'
 import { ManualLossEditor, removeManualLossAsk } from '../components/ManualLossEditor'
 import { Kpi, PortfolioPicker } from '../components/PortfolioPicker'
@@ -73,6 +74,8 @@ export function Fiscal() {
         <Kpi label="Imponibile netto" value={eur(taxable)} hint="plus meno minus usate" />
         <Kpi label={c.result.regime === 'dichiarativo' ? 'Imposta da versare' : 'Imposta trattenuta'} value={eur(tax)} hint="stima: 26%, 12,5% titoli di Stato, 33% crypto" />
       </div>
+
+      {year === currentYear && <ExpiringLossesCard c={c} />}
 
       <div className="card">
         <h2>Minus disponibili</h2>

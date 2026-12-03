@@ -7,6 +7,7 @@ import { WelcomeCard } from '../components/PortfolioAdmin'
 import { Kpi, PortfolioPicker } from '../components/PortfolioPicker'
 import { WatchlistSummary } from '../components/WatchlistSummary'
 import { useComputedPortfolio } from '../data/useComputedPortfolio'
+import { ExpiringLossesNotice } from '../components/ExpiringLosses'
 import { usePortfolioState } from '../data/usePortfolioState'
 import { overviewKpis, topPositions } from '../domain/overview'
 import { summarizePortfolios } from '../domain/portfolioState'
@@ -37,6 +38,7 @@ export function Overview() {
       <IbkrSyncNotice />
       {empty && <WelcomeCard />}
 
+      {c.status === 'ready' && <ExpiringLossesNotice c={c} />}
       {c.status === 'ready' && <KpiRow c={c} />}
 
       <div className="overview-grid">

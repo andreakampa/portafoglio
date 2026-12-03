@@ -943,3 +943,22 @@ button.div-bar-col:hover { background: var(--surface-2); }
 .chart-measure-bar b.neg { color: var(--neg); }
 .chart-measure-main { display: inline-flex; gap: 8px; font-size: 1rem; }
 .chart-measure-close { position: absolute; top: 5px; right: 6px; border: none; background: none; color: var(--muted); font: inherit; cursor: pointer; padding: 0 4px; }
+
+/* Minus che scadono il 31/12 (components/ExpiringLosses.tsx) */
+.expiring h2 { margin-bottom: 8px; }
+.expiring-kpis { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-end; margin-bottom: 10px; }
+.expiring-kpis > div { display: grid; gap: 2px; }
+.expiring-big { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.expiring-cover { flex: 1 1 220px; }
+.expiring-cover .loss-bar { width: 100%; height: 8px; }
+.expiring-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.expiring-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.expiring-list .num { text-align: right; font-variant-numeric: tabular-nums; }
+.expiring-foot { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.expiring-foot .muted { flex: 1 1 260px; }
+.expiring-notice-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.expiring-notice-row + .expiring-notice-row { margin-top: 10px; }
+@media (max-width: 560px) {
+  .expiring-list li { grid-template-columns: 1fr auto; }
+  .expiring-list li .tag-btn { grid-column: 1 / -1; justify-self: start; }
+}
