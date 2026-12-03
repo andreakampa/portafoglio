@@ -3,6 +3,7 @@
 // e colonna Titolo fissa a sinistra), così non si perdono informazioni. Le schede restano solo per il telefono.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useColumnConfig } from '../data/useColumnConfig'
+import { ColumnPicker } from './ColumnPicker'
 import type { Computed } from '../data/useComputedPortfolio'
 import { useViewPref } from '../data/viewPrefs'
 import { useYahooDividends } from '../data/useYahooDividends'
@@ -10,7 +11,7 @@ import { useDividends } from '../data/useDividends'
 import { qtyBefore } from '../domain/engine/dividends'
 import type { PositionRow } from '../domain/engine/valuation'
 import {
-  COLUMNS, dividendDot, GROUP_LABEL, matchesSearch, ROW_ACTION_LABEL, rowActions, GROUPS_OPEN_BY_DEFAULT, groupRows, moveColumn, rowFigures, sortRows, toggleColumn, visibleColumns,
+  COLUMNS, dividendDot, GROUP_LABEL, matchesSearch, ROW_ACTION_LABEL, rowActions, GROUPS_OPEN_BY_DEFAULT, groupRows, rowFigures, sortRows, visibleColumns,
   type ColumnId, type DividendDot, type RowAction, type GroupId, type RowFigures, type SortKey, type SortState,
 } from '../domain/positionTable'
 import { exportPdf, exportXlsx, type ExportTable } from '../lib/exportTable'
@@ -324,25 +325,7 @@ export function PositionsTable({ c, shown, weightOf, convert, currency, onAction
 
       {exporting && <p className="muted small export-msg" role="status">{exporting}</p>}
 
-      {showCols && (
-        <div className="card col-settings">
-          <p className="muted small">Scegli le colonne e il loro ordine. Vale su tutti i dispositivi.</p>
-          <ul className="col-list">
-            {cfg.order.map((id, i) => (
-              <li key={id}>
-                <label className="check">
-                  <input type="checkbox" checked={!cfg.hidden.includes(id)} onChange={() => void saveCfg(toggleColumn(cfg, id))} />
-                  {LABEL[id]}
-                </label>
-                <span className="col-move">
-                  <button type="button" className="btn btn-ghost btn-small" disabled={i === 0} aria-label={`Sposta ${LABEL[id]} a sinistra`} onClick={() => void saveCfg(moveColumn(cfg, id, -1))}>↑</button>
-                  <button type="button" className="btn btn-ghost btn-small" disabled={i === cfg.order.length - 1} aria-label={`Sposta ${LABEL[id]} a destra`} onClick={() => void saveCfg(moveColumn(cfg, id, 1))}>↓</button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {showCols && <ColumnPicker cfg={cfg} labels={LABEL} onChange={next => void saveCfg(next)} />}
 
       {searching && matchCount === 0 && <p className="card muted">Nessun titolo corrisponde a «{search.trim()}».</p>}
 
@@ -369,7 +352,7 @@ export function PositionsTable({ c, shown, weightOf, convert, currency, onAction
               <SortTh label="Titolo" k="name" sort={sort} onSort={onSort} left extra={
                 <button type="button" className="th-search" title="Cerca un titolo" aria-label="Cerca un titolo" onClick={() => searchRef.current?.focus()}>🔍</button>
               } />
-              {cols.map(id => <SortTh key={id} label={LABEL[id]} k={id} sort={sort} onSort={onSort} />)}
+              {cols.map((id, i) => <SortTh key={id} label={LABEL[id]} num={showCols ? i + 1 : undefined} k={id} sort={sort} onSort={onSort} />)}
               <th className="num">Azioni</th>
             </tr>
           </thead>
@@ -390,11 +373,12 @@ export function PositionsTable({ c, shown, weightOf, convert, currency, onAction
   )
 }
 
-function SortTh({ label, k, sort, onSort, left, extra }: { label: string; k: SortKey; sort: SortState; onSort: (k: SortKey) => void; left?: boolean; extra?: ReactNode }) {
+function SortTh({ label, num, k, sort, onSort, left, extra }: { label: string; num?: number; k: SortKey; sort: SortState; onSort: (k: SortKey) => void; left?: boolean; extra?: ReactNode }) {
   const active = sort.key === k
   return (
     <th className={left ? '' : 'num'} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
       <button type="button" className={`th-sort ${active ? 'active' : ''}`} onClick={() => onSort(k)}>
+        {num !== undefined && <span className="col-num" aria-hidden="true">{num}</span>}
         {label}
         <span className="sort-arrow" aria-hidden="true">{active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
       </button>

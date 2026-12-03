@@ -48,6 +48,8 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
 - **v2 online** su https://miogruzzolo.pages.dev (dal 26/11/2026; `/portafoglio/v2/` su GitHub Pages è stato tolto)
   - Login, registrazione con invito, PWA che si aggiorna da sola.
   - **Posizioni:** valore, PMC e risultato, con schede su telefono e tabella su PC.
+    **Pannello ⚙ Colonne (03/12/2026):** colonne in tabella in fila da sinistra a destra, numerate come nell'intestazione, da trascinare (dito: pressione lunga), ✕ toglie;
+    sotto le altre colonne in ordine alfabetico con «+» (in fondo a destra) e «Ripristina colonne iniziali» (`components/ColumnPicker.tsx`). Le frecce ← → spostano fra le sole colonne visibili.
   - **Fiscale:** plus e minus per anno, minus disponibili con scadenza, bollo e IVAFE stimati.
   - **Costo fiscale dei trasferimenti:** `computeAllPortfolios` calcola tutti i portafogli insieme; un titolo trasferito
     (stesso `transferId`) porta con sé i lotti, il costo e le date degli acquisti originali, non il cambio del giorno del trasferimento.

@@ -63,20 +63,45 @@ export function reconcileColumns(saved: Partial<ColumnConfig> | null | undefined
 
 export const visibleColumns = (cfg: ColumnConfig): ColumnId[] => cfg.order.filter(id => !cfg.hidden.includes(id))
 
-/** Sposta una colonna di una posizione (−1 = a sinistra, +1 = a destra). */
-export function moveColumn(cfg: ColumnConfig, id: ColumnId, delta: -1 | 1): ColumnConfig {
-  const order = [...cfg.order]
-  const i = order.indexOf(id)
-  const j = i + delta
-  if (i < 0 || j < 0 || j >= order.length) return cfg
-  ;[order[i], order[j]] = [order[j]!, order[i]!]
-  return { ...cfg, order }
+/** Colonne nascoste, in ordine alfabetico (come nel sito vecchio). */
+export const hiddenColumns = (cfg: ColumnConfig): ColumnId[] =>
+  cfg.order.filter(id => cfg.hidden.includes(id)).sort((a, b) => label(a).localeCompare(label(b), 'it'))
+const label = (id: ColumnId) => COLUMNS.find(c => c.id === id)?.label ?? id
+
+/** Nuovo ordine delle colonne visibili (da sinistra a destra); le nascoste restano in coda. */
+export function setVisibleOrder(cfg: ColumnConfig, visible: ColumnId[]): ColumnConfig {
+  const vis = visible.filter((id, i, a) => cfg.order.includes(id) && !cfg.hidden.includes(id) && a.indexOf(id) === i)
+  const rest = cfg.order.filter(id => !vis.includes(id))
+  return { ...cfg, order: [...vis, ...rest] }
 }
 
-export function toggleColumn(cfg: ColumnConfig, id: ColumnId): ColumnConfig {
-  const hidden = cfg.hidden.includes(id) ? cfg.hidden.filter(h => h !== id) : [...cfg.hidden, id]
-  return { ...cfg, hidden }
+/**
+ * Sposta una colonna visibile di un posto (−1 = a sinistra, +1 = a destra) fra quelle visibili:
+ * le colonne nascoste non contano, così ogni spostamento si vede subito nella tabella.
+ */
+export function moveColumn(cfg: ColumnConfig, id: ColumnId, delta: -1 | 1): ColumnConfig {
+  const vis = visibleColumns(cfg)
+  const i = vis.indexOf(id)
+  const j = i + delta
+  if (i < 0 || j < 0 || j >= vis.length) return cfg
+  ;[vis[i], vis[j]] = [vis[j]!, vis[i]!]
+  return setVisibleOrder(cfg, vis)
 }
+
+/** Toglie una colonna dalla tabella. */
+export function hideColumn(cfg: ColumnConfig, id: ColumnId): ColumnConfig {
+  return cfg.hidden.includes(id) ? cfg : { ...cfg, hidden: [...cfg.hidden, id] }
+}
+
+/** Rimette una colonna nella tabella, in fondo a destra. */
+export function showColumn(cfg: ColumnConfig, id: ColumnId): ColumnConfig {
+  if (!cfg.hidden.includes(id)) return cfg
+  const next = { ...cfg, hidden: cfg.hidden.filter(h => h !== id) }
+  return setVisibleOrder(next, [...visibleColumns(cfg), id])
+}
+
+/** Colonne iniziali (per «Ripristina»). */
+export const defaultColumns = (): ColumnConfig => reconcileColumns(null)
 
 // ── Numeri di una riga ─────────────────────────────
 
