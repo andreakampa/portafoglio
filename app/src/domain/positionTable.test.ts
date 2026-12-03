@@ -3,7 +3,8 @@ import type { FiscalLine } from './engine/fiscal.ts'
 import type { PositionResult } from './engine/positions.ts'
 import type { RawAsset } from './engine/types.ts'
 import type { PositionRow } from './engine/valuation.ts'
-import { COLUMNS, dividendDot, groupRows, matchesSearch, moveColumn, reconcileColumns, rowActions, rowFigures, sortRows, toggleColumn, visibleColumns } from './positionTable.ts'
+import { COLUMNS, dividendDot, groupRows, defaultColumns, hiddenColumns, hideColumn, matchesSearch, moveColumn, reconcileColumns, rowActions, rowFigures, setVisibleOrder, showColumn, sortRows, visibleColumns } from './positionTable.ts'
+import type { ColumnId } from './positionTable.ts'
 
 const row = (p: Partial<PositionRow>): PositionRow => ({
   assetId: 'a', symbol: 'A', currency: 'USD', qty: 10, isShort: false, pmcNative: 10, costEur: 100, costTodayFxEur: 90, price: 12,
@@ -24,12 +25,30 @@ describe('colonne', () => {
     expect(cfg.hidden).toContain('commissions')
     expect(cfg.hidden).not.toContain('price')
   })
-  it('sposta e mostra/nasconde', () => {
-    const cfg = { order: ['pmc', 'price', 'value'] as const, hidden: [] }
-    expect(moveColumn({ order: [...cfg.order], hidden: [] }, 'price', -1).order).toEqual(['price', 'pmc', 'value'])
-    expect(moveColumn({ order: [...cfg.order], hidden: [] }, 'pmc', -1).order).toEqual(['pmc', 'price', 'value'])
-    expect(toggleColumn({ order: [...cfg.order], hidden: [] }, 'pmc').hidden).toEqual(['pmc'])
-    expect(toggleColumn({ order: [...cfg.order], hidden: ['pmc'] }, 'pmc').hidden).toEqual([])
+  it('sposta fra le colonne visibili, saltando le nascoste', () => {
+    const cfg = { order: ['pmc', 'qty', 'price', 'value'] as ColumnId[], hidden: ['qty'] as ColumnId[] }
+    // Prima PMC ↔ Quantità (nascosta): non si vedeva nessun cambiamento. Ora PMC passa dopo Prezzo.
+    expect(visibleColumns(moveColumn(cfg, 'pmc', 1))).toEqual(['price', 'pmc', 'value'])
+    expect(visibleColumns(moveColumn(cfg, 'value', -1))).toEqual(['pmc', 'value', 'price'])
+    expect(moveColumn(cfg, 'pmc', -1)).toBe(cfg)
+    expect(moveColumn(cfg, 'value', 1)).toBe(cfg)
+  })
+  it('trascinando: nuovo ordine delle visibili, nascoste in coda', () => {
+    const cfg = { order: ['pmc', 'qty', 'price', 'value'] as ColumnId[], hidden: ['qty'] as ColumnId[] }
+    const next = setVisibleOrder(cfg, ['value', 'pmc', 'price'])
+    expect(next.order).toEqual(['value', 'pmc', 'price', 'qty'])
+    expect(next.hidden).toEqual(['qty'])
+  })
+  it('togli e aggiungi: la colonna aggiunta va in fondo a destra', () => {
+    const cfg = { order: ['qty', 'pmc', 'price'] as ColumnId[], hidden: ['qty'] as ColumnId[] }
+    expect(visibleColumns(showColumn(cfg, 'qty'))).toEqual(['pmc', 'price', 'qty'])
+    expect(visibleColumns(hideColumn(cfg, 'pmc'))).toEqual(['price'])
+    expect(showColumn(cfg, 'pmc')).toBe(cfg)
+  })
+  it('nascoste in ordine alfabetico e ripristino', () => {
+    const cfg = { order: ['pmc', 'value', 'commissions', 'cost'] as ColumnId[], hidden: ['value', 'commissions', 'cost'] as ColumnId[] }
+    expect(hiddenColumns(cfg)).toEqual(['commissions', 'cost', 'value'])
+    expect(defaultColumns()).toEqual(reconcileColumns(null))
   })
 })
 

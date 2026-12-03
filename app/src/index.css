@@ -573,12 +573,27 @@ a.kpi-link .kpi-label::after { content: ' ›'; }
 .ticker-logo-letters { display: inline-grid; place-items: center; color: #fff; font-size: .62rem; font-weight: 700; letter-spacing: .02em; }
 .ccy { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); font-size: .66rem; font-weight: 700; vertical-align: .15em; }
 .pos-card-head .ticker-logo { width: 24px; height: 24px; }
-.col-settings { gap: 8px; }
-.col-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px 18px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.col-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.col-list .check { font-weight: 500; }
-.col-move { display: inline-flex; gap: 4px; }
-.col-move .btn-small { min-height: 28px; padding: 0 8px; }
+.col-settings { gap: 6px; }
+.col-settings h3 { margin: 0; font-family: var(--font-body); font-size: .95rem; }
+.col-foot .linklike { color: var(--primary); font-weight: 600; font-size: .85rem; }
+.col-settings p { margin: 0 0 4px; }
+.col-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.col-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 4px 6px 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-size: .88rem; font-weight: 500; user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: grab; }
+.col-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.col-chip.fixed { cursor: default; opacity: .75; padding-right: 12px; }
+.col-chip.add { cursor: pointer; background: transparent; border-style: dashed; color: var(--muted); padding: 4px 12px; }
+.col-chip.add:hover { color: var(--text); border-color: var(--primary); }
+.col-chip.add b { color: var(--primary); }
+.col-chips.dragging, .col-chips.dragging .col-chip { cursor: grabbing; }
+.col-chip.drag-ghost { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); box-shadow: 0 4px 14px rgb(0 0 0 / 35%); }
+.col-handle { color: var(--muted); letter-spacing: -1px; }
+.col-num { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); font-size: .75rem; font-weight: 700; }
+.th-sort .col-num { min-width: 16px; height: 16px; font-size: .68rem; margin-right: 4px; }
+.col-arrow { color: var(--muted); }
+.col-x { border: 0; background: transparent; color: var(--muted); font-size: 1rem; line-height: 1; padding: 4px 6px; border-radius: 999px; cursor: pointer; }
+.col-x:hover { color: var(--neg); }
+.col-sep { border: 0; border-top: 1px solid var(--border); margin: 10px 0 4px; width: 100%; }
+.col-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 /* Schermi medi: celle più strette, così la tabella entra più spesso senza passare alle schede. */
 @media (max-width: 1299px) {
   .pos-table-wrap .pos-table th, .pos-table-wrap .pos-table td { padding: 8px 9px; }
