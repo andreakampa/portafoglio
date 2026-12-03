@@ -1,4 +1,4 @@
-// finance-proxy — Cloudflare Worker del sito Portafoglio Tracker Pro.
+// finance-proxy — Cloudflare Worker di Gruzzolo.
 //   GET  /?url=<indirizzo>  proxy CORS, SOLO verso i domini in ALLOWED_HOSTS
 //   POST /chat              assistente AI (Gemini) con la chiave dell'utente (BYOK, mai salvata)
 // Entrambi rispondono solo alle pagine servite dai domini in ALLOWED_ORIGINS (niente localhost:
@@ -6,7 +6,7 @@
 // richieste al minuto per indirizzo IP (binding PROXY_LIMIT e CHAT_LIMIT in wrangler.jsonc).
 // Nota: l'origine la può falsificare chiunque fuori dal browser; il limite è la difesa vera.
 
-const ALLOWED_ORIGINS = ['https://andreakampa.github.io', 'https://miogruzzolo.pages.dev'];
+const ALLOWED_ORIGINS = ['https://miogruzzolo.pages.dev'];
 
 // Unici domini che il proxy può contattare (quelli usati dal sito)
 const ALLOWED_HOSTS = new Set([

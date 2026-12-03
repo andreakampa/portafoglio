@@ -132,6 +132,13 @@ await expect('admin non scrive un avviso senza data', req(admin, 'PUT', 'notice'
 await expect('un membro lo legge', req(anna, 'GET', 'notice'), true);
 await expect('admin lo toglie', req(admin, 'DELETE', 'notice'), true);
 
+console.log('\nEsito del backup notturno (backup_state, scritto solo dal Worker)');
+await req('owner', 'PUT', 'backup_state', { at: '2026-12-04T02:30:00Z', bytes: 1000 });
+await expect('admin lo legge', req(admin, 'GET', 'backup_state'), true);
+await expect('admin non lo scrive', req(admin, 'PUT', 'backup_state', { at: 'x' }), false);
+await expect('un membro non lo legge', req(anna, 'GET', 'backup_state'), false);
+await expect('non autenticati non lo leggono', req(null, 'GET', 'backup_state'), false);
+
 console.log('\nSospensione e cancellazione');
 await req('owner', 'PUT', `users/${bruno.uid}/settings/x`, 1);
 await expect('un membro non si toglie la sospensione da solo', req(bruno, 'PUT', `members/${bruno.uid}/suspendedAt`, null), false);

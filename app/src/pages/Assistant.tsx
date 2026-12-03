@@ -6,7 +6,7 @@ import { buildAiContext } from '../domain/aiContext'
 import { PROXY } from '../lib/proxy'
 import { localToday } from '../lib/today'
 
-// Stessa chiave del sito attuale (stesso dominio): chi l'ha già inserita là non la deve rimettere.
+// La chiave Gemini resta solo su questo dispositivo (localStorage).
 const KEY_STORAGE = 'gemini_api_key'
 const TODAY = localToday()
 const readKey = () => {

@@ -2,10 +2,10 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { buildCsp } from './src/security/csp.ts'
+import { buildCsp, buildHeadersFile } from './src/security/csp.ts'
 
-// La nuova versione viene pubblicata accanto al sito attuale, in /portafoglio/v2/.
 // Su Cloudflare Pages (miogruzzolo.pages.dev) l'app sta alla radice: npm run build:gruzzolo.
+// La build normale (npm run build, usata in CI solo come controllo) resta con la vecchia base /portafoglio/v2/.
 const BASE = process.env.APP_BASE ?? '/portafoglio/v2/'
 
 // Versione mostrata nelle Impostazioni: commit in CI, "locale" sul PC.
@@ -21,6 +21,11 @@ const csp = (): Plugin => ({
     if (!html.includes(CHARSET)) throw new Error('index.html: manca <meta charset>, non so dove mettere la CSP')
     return html.replace(CHARSET, `${CHARSET}\n    <meta http-equiv="Content-Security-Policy" content="${buildCsp()}" />`)
   },
+  // Cloudflare Pages legge dist/_headers e manda queste intestazioni con ogni pagina (anche frame-ancestors,
+  // che nel <meta> il browser ignora).
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: '_headers', source: buildHeadersFile() })
+  },
 })
 
 // In locale il Worker finance-proxy non accetta localhost: Vite inoltra /__proxy al Worker
@@ -30,7 +35,7 @@ const proxy = {
     target: 'https://finance-proxy.andrea-kampa.workers.dev',
     changeOrigin: true,
     rewrite: (p: string) => '/' + p.replace(/^\/__proxy\/?/, ''),
-    headers: { Origin: 'https://andreakampa.github.io' },
+    headers: { Origin: 'https://miogruzzolo.pages.dev' },
   },
 }
 

@@ -2,7 +2,7 @@
 // Si lancia con npm run test:workers (insieme agli altri test dei Worker).
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
-import { runAlerts, sync } from '../ibkr-sync/src/worker.js'
+import { BACKUP_DAILY_TTL, BACKUP_MONTHLY_TTL, backupKeys, runAlerts, runBackup, sync } from '../ibkr-sync/src/worker.js'
 
 const env = { EMULATOR: '1', DB_URL: 'http://db.test', UID: 'u1', PORTFOLIO_ID: 'P1', IBKR_TOKEN: 't', IBKR_QUERY_ID: 'q' }
 const realFetch = globalThis.fetch
@@ -79,5 +79,52 @@ describe('ibkr-sync: avvisi di prezzo per tanti utenti', () => {
     }
     const all = new Set(Object.keys(users).flatMap((_, u) => Object.values(watchlist(u)).map(i => i.symbol)))
     assert.deepEqual([...all].filter(s => !seen.has(s)), [], 'ogni titolo controllato almeno una volta')
+  })
+})
+
+describe('ibkr-sync: copia di sicurezza notturna', () => {
+  afterEach(() => { globalThis.fetch = realFetch })
+
+  function fakeKv() {
+    const store = new Map()
+    return { store, async put(key, value, opts) { store.set(key, { value, opts }) } }
+  }
+
+  it('salva tutto il database in KV con scadenza e scrive l\'esito', async () => {
+    const puts = []
+    globalThis.fetch = async (url, init = {}) => {
+      if ((init.method ?? 'GET') === 'PUT') { puts.push({ url: String(url), body: JSON.parse(init.body) }); return new Response('{}') }
+      assert.equal(String(url), 'http://db.test/.json')
+      return new Response('{"users":{"u1":{"x":1}}}')
+    }
+    const kv = fakeKv()
+    const r = await runBackup({ ...env, BACKUPS: kv }, new Date('2026-12-04T02:30:00Z'))
+    assert.equal(r.ok, true)
+    assert.deepEqual([...kv.store.keys()], ['giornaliero/2026-12-04.json'])
+    const saved = kv.store.get('giornaliero/2026-12-04.json')
+    assert.equal(new TextDecoder().decode(saved.value), '{"users":{"u1":{"x":1}}}')
+    assert.equal(saved.opts.expirationTtl, BACKUP_DAILY_TTL)
+    assert.equal(puts[0].url, 'http://db.test/backup_state.json')
+    assert.equal(puts[0].body.ok, true)
+  })
+
+  it('il primo del mese tiene anche la copia mensile', () => {
+    assert.deepEqual(backupKeys(new Date('2027-01-01T02:30:00Z')).map(k => [k.key, k.ttl]), [
+      ['giornaliero/2027-01-01.json', BACKUP_DAILY_TTL],
+      ['mensile/2027-01.json', BACKUP_MONTHLY_TTL],
+    ])
+  })
+
+  it('se il database non risponde non salva nulla e registra l\'errore', async () => {
+    const puts = []
+    globalThis.fetch = async (url, init = {}) => {
+      if ((init.method ?? 'GET') === 'PUT') { puts.push(JSON.parse(init.body)); return new Response('{}') }
+      return new Response('errore', { status: 503 })
+    }
+    const kv = fakeKv()
+    await assert.rejects(runBackup({ ...env, BACKUPS: kv }), /HTTP 503/)
+    assert.equal(kv.store.size, 0)
+    assert.equal(puts[0].ok, false)
+    assert.match(puts[0].error, /503/)
   })
 })

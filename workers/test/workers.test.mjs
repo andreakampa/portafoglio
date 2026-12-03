@@ -3,11 +3,9 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import proxy, { readAnswer, thinkingConfig } from '../finance-proxy/src/worker.js'
-import relay from '../ibkr-relay/src/worker.js'
 
-const SITE = 'https://andreakampa.github.io'
+const SITE = 'https://miogruzzolo.pages.dev'
 const PROXY = 'https://finance-proxy.example.dev'
-const RELAY = 'https://ibkr-relay.example.dev'
 
 /** Limitatore finto con la stessa interfaccia del binding Cloudflare: `limit` richieste per chiave. */
 function fakeLimiter(limit) {
@@ -58,13 +56,8 @@ describe('finance-proxy: origini', () => {
     assert.equal(called.length, 1)
   })
 
-  it('accetta anche miogruzzolo.pages.dev', async () => {
-    const r = await proxy.fetch(req(yahoo, { origin: 'https://miogruzzolo.pages.dev' }), env())
-    assert.equal(r.status, 200)
-    assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'https://miogruzzolo.pages.dev')
-  })
 
-  for (const origin of ['http://localhost:5173', 'http://127.0.0.1:8080', 'https://evil.example', '']) {
+  for (const origin of ['https://andreakampa.github.io', 'http://localhost:5173', 'http://127.0.0.1:8080', 'https://evil.example', '']) {
     it(`rifiuta l'origine "${origin || '(nessuna)'}"`, async () => {
       const r = await proxy.fetch(req(yahoo, { origin }), env())
       assert.equal(r.status, 403)
@@ -131,32 +124,6 @@ describe('finance-proxy: limite di richieste', () => {
     assert.equal((await chat()).status, 400) // domanda vuota, ma la richiesta è contata
     assert.equal((await chat()).status, 429)
     assert.equal((await proxy.fetch(req(yahoo, { origin: SITE }), env)).status, 200)
-  })
-})
-
-describe('ibkr-relay', () => {
-  const send = (origin, env, ip) =>
-    relay.fetch(
-      req(`${RELAY}/send`, { origin, ip, method: 'POST', body: JSON.stringify({ token: 'abcdefgh12', queryId: '123456' }) }),
-      env,
-    )
-
-  it('rifiuta localhost e altri siti', async () => {
-    for (const origin of ['http://localhost:5173', 'http://127.0.0.1:5173', 'https://evil.example', '']) {
-      assert.equal((await send(origin, { RELAY_LIMIT: fakeLimiter(10) })).status, 403)
-    }
-    assert.equal(called.length, 0)
-  })
-
-  it('accetta il sito e oltre il limite risponde 429', async () => {
-    const env = { RELAY_LIMIT: fakeLimiter(2) }
-    assert.equal((await send(SITE, env)).status, 200)
-    assert.equal((await send(SITE, env)).status, 200)
-    const r = await send(SITE, env)
-    assert.equal(r.status, 429)
-    assert.equal(r.headers.get('Access-Control-Allow-Origin'), SITE)
-    assert.equal(called.length, 2)
-    assert.ok(called.every(u => u.startsWith('https://ndcdyn.interactivebrokers.com/')))
   })
 })
 

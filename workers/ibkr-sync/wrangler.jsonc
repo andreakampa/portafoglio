@@ -8,8 +8,11 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   // Ogni giorno alle 06:00 UTC (7:00 in Italia d'inverno, 8:00 d'estate) la sincronizzazione IBKR;
-  // ogni 15 minuti il controllo delle soglie di prezzo delle watchlist (notifiche push).
-  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *"] },
+  // ogni 15 minuti il controllo delle soglie di prezzo delle watchlist (notifiche push);
+  // alle 02:30 UTC la copia di sicurezza del database in KV (BACKUPS).
+  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *", "30 2 * * *"] },
+  // Copie di sicurezza notturne. L'id si ottiene una volta con: npx wrangler@4 kv namespace create gruzzolo-backup
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "DA_CREARE" }],
   "vars": {
     "DB_URL": "https://calcolo-pmc-default-rtdb.europe-west1.firebasedatabase.app",
     "DRY_RUN": "0",

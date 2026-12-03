@@ -1,4 +1,4 @@
-# Stato del progetto — aggiornato al 24/11/2026
+# Stato del progetto — aggiornato al 04/12/2026
 
 ## Obiettivo
 Un'app (PWA, telefono e PC) per seguire più portafogli (IBKR dichiarativo, Mediolanum e Trade Republic
@@ -19,6 +19,17 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
   - **Sito vecchio:** le 3 librerie da CDN (jsPDF, autotable, xlsx) hanno l'impronta `integrity`; cambiando versione va ricalcolata.
     Restano senza impronta i moduli Firebase da gstatic (import ES).
   - Clic sulle notifiche: si aprono solo pagine dell'app.
+  - **Sicurezza e chiusura del sito vecchio (04/12/2026, decisione di Andrea):** il sito vecchio (`index.html`, `js/`, `css/`, `favicon/`) e il Worker
+    `ibkr-relay` sono tolti dal repository; GitHub Pages pubblica solo `tools/github-pages/index.html`, che rimanda a miogruzzolo.pages.dev.
+    `finance-proxy` accetta solo `https://miogruzzolo.pages.dev`. Il token Flex non serve più su Firebase (`users/{uid}/ibkr_config/token`): la sincronizzazione
+    usa il secret `IBKR_TOKEN`, `tools/scarica-flex.mjs` legge `.backup/ibkr-token.txt`. Da fare dal PC: cancellare il Worker `ibkr-relay` su Cloudflare
+    e togliere il token da Firebase (con backup e OK di Andrea).
+    **Intestazioni di sicurezza** su Cloudflare Pages: `dist/_headers` creato alla build da `SECURITY_HEADERS` in `app/src/security/csp.ts`
+    (CSP con `frame-ancestors 'none'`, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS, COOP).
+    **Librerie:** aggiornate, `npm audit` a 0 avvisi (override in `app/package.json` per grpc-js, glob, minimatch: dipendenze di Firestore e della PWA, non usate nel browser);
+    Dependabot settimanale (`.github/dependabot.yml`).
+    **Backup notturno:** `runBackup` in `ibkr-sync` (cron 02:30 UTC) copia tutto il database nel KV `BACKUPS` senza leggerlo (giornaliere 31 giorni, mensili 400);
+    esito in `backup_state` (leggibile solo dall'admin, card «Copia di sicurezza» in Impostazioni). Ripristino: vedi readme.
 - **Account degli amici (25/11/2026, PR account-amici):** decisioni di Andrea: sospensione → 30 giorni di sola lettura con avviso a ogni accesso
     e email già scritta → poi "Cancella i dati" (le regole lo permettono all'admin solo dopo `members/{uid}/deleteAfter`, e solo come cancellazione: l'admin non legge né scrive i dati degli altri).
     Chiusura del sito: `/notice` con `closesAt` a 60 giorni, avviso in app a tutti ed email in copia nascosta. Per tutti: "Scarica i miei dati" (JSON completo di `users/{uid}`)
