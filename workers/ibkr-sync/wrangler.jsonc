@@ -11,8 +11,8 @@
   // ogni 15 minuti il controllo delle soglie di prezzo delle watchlist (notifiche push);
   // alle 02:30 UTC la copia di sicurezza del database in KV (BACKUPS).
   "triggers": { "crons": ["0 6 * * *", "*/15 * * * *", "30 2 * * *"] },
-  // Copie di sicurezza notturne. L'id si ottiene una volta con: npx wrangler@4 kv namespace create gruzzolo-backup
-  "kv_namespaces": [{ "binding": "BACKUPS", "id": "DA_CREARE" }],
+  // Copie di sicurezza notturne (spazio KV gruzzolo-backup, creato il 04/12/2026).
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "23d9490c5b0d489ca29144b79c92cb0b" }],
   "vars": {
     "DB_URL": "https://calcolo-pmc-default-rtdb.europe-west1.firebasedatabase.app",
     "DRY_RUN": "0",
