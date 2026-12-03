@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { IbkrSyncNotice } from '../components/IbkrSyncNotice'
 import { MarginCard } from '../components/MarginCard'
+import { summarizeMargin, type MarginPortfolio } from '../domain/engine/margin'
 import { RecentTradesCard } from '../components/RecentTradesCard'
 import { HistoryCard, IndicesCard } from '../components/MarketCards'
 import { WelcomeCard } from '../components/PortfolioAdmin'
@@ -11,6 +12,8 @@ import { usePortfolioState } from '../data/usePortfolioState'
 import { overviewKpis, topPositions } from '../domain/overview'
 import { summarizePortfolios } from '../domain/portfolioState'
 import { eur, money, pct, qty, THIS_YEAR, tone } from '../lib/format'
+
+const eur0 = (n: number) => `${Math.round(n).toLocaleString('it-IT')} €`
 import { Tag } from '../components/Tag'
 
 type Ready = Extract<ReturnType<typeof useComputedPortfolio>, { status: 'ready' }>
@@ -56,11 +59,25 @@ export function Overview() {
 }
 
 function KpiRow({ c }: { c: Ready }) {
-  const k = overviewKpis(c.rows, c.totals, c.result.fiscal.lines, THIS_YEAR)
+  // Conto IBKR con margine: il saldo di cassa (negativo = prestito) porta dal valore dei titoli al patrimonio netto, come su IBKR.
+  const m = summarizeMargin(c.portfolio as MarginPortfolio, c.rows, c.latestFx, THIS_YEAR)
+  const cash = m ? m.equityEur - m.positionsEur : null
+  const k = overviewKpis(c.rows, c.totals, c.result.fiscal.lines, THIS_YEAR, cash)
   const dichiarativo = c.result.regime === 'dichiarativo'
+  const hasCash = k.cashEur !== null && Math.abs(k.cashEur) >= 0.5
+  const day = `${eur(k.dayEur, true)}${k.netDayPct == null ? '' : ` (${pct(k.netDayPct)})`}`
   return (
     <div className="kpis overview-kpis">
-      <Kpi label="Valore" value={eur(k.valueEur)} hint={`${eur(k.dayEur, true)} oggi${k.dayPct == null ? '' : ` (${pct(k.dayPct)})`}`} />
+      <div className="kpi kpi-hero">
+        <span className="kpi-label">{hasCash ? 'Patrimonio netto' : 'Valore'}</span>
+        <span className="kpi-value">{eur(k.netEur)}</span>
+        <span className="kpi-day"><span className={tone(k.dayEur)}>{day}</span> <small>oggi</small></span>
+        {hasCash && (
+          <span className="kpi-hint">
+            titoli {eur0(k.valueEur)} {k.cashEur! < 0 ? `− prestito IBKR ${eur0(-k.cashEur!)}` : `+ liquidità ${eur0(k.cashEur!)}`}
+          </span>
+        )}
+      </div>
       <Kpi label="Risultato non realizzato" value={eur(k.unrealizedEur, true)} className={tone(k.unrealizedEur)} hint={`su ${eur(k.investedEur)} investiti · cambio di oggi, come IBKR`} />
       <Kpi label={`Realizzato ${THIS_YEAR}`} value={eur(k.realizedYearEur, true)} className={tone(k.realizedYearEur)} hint="plus meno minus dell'anno" />
       <Kpi label={dichiarativo ? `Imposta da versare ${THIS_YEAR}` : `Imposta trattenuta ${THIS_YEAR}`} value={eur(k.taxYearEur)} hint="stima sulle vendite dell'anno" />

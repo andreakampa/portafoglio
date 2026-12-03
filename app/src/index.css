@@ -198,6 +198,17 @@ input {
 /* Il valore resta su una riga: il carattere si riduce con la larghezza del riquadro (cqi). */
 .kpi-value { font-size: clamp(.9rem, 12.5cqi, 1.25rem); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kpi-hint { color: var(--muted); font-size: .75rem; }
+/* Panoramica: prima card (patrimonio netto) più in evidenza, con la variazione di oggi come su IBKR. */
+.kpi-hero .kpi-value { font-size: clamp(1.1rem, 14cqi, 1.7rem); }
+.kpi-day { font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi-day small { color: var(--muted); font-weight: 500; font-size: .8rem; }
+/* Telefono (2 colonne): la prima card prende tutta la riga, e l'ultima pure per non restare sola. */
+.kpi-hero, .kpi-hero ~ .kpi:last-child { grid-column: 1 / -1; }
+.kpi-hero .kpi-value { font-size: 1.9rem; }
+@media (min-width: 900px) and (pointer: fine), (min-width: 1200px) {
+  .kpi-hero, .kpi-hero ~ .kpi:last-child { grid-column: auto; }
+  .kpi-hero .kpi-value { font-size: clamp(1.1rem, 14cqi, 1.7rem); }
+}
 
 .toolbar { display: flex; justify-content: flex-end; }
 label.inline { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--muted); }
