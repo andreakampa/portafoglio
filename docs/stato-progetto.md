@@ -84,6 +84,9 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     **Misura di un tratto (30/11/2026):** Shift + trascina col mouse (come TradingView), pulsante "📏 Misura" accanto ai periodi, o sul telefono dito fermo mezzo secondo e poi trascina:
     fascia verde/rossa sul grafico e, in una riga sotto (per non coprire le linee), date e valori di inizio e fine, variazione in € e in %, versati e guadagno. La % è al netto dei versamenti (TWR della vista Performance, scelta di Andrea);
     `PctMode` in `domain/chartMeasure.ts` permette anche "simple" o "both". Dopo uno zoom, accanto alle date c'è la variazione del tratto visibile. Calcoli in `domain/chartMeasure.ts`, gesti in `lib/chartZoom.ts` (`gestureFor`).
+  - **Patrimonio netto in cima (04/12/2026):** nei conti IBKR con margine la prima card della Panoramica è «Patrimonio netto» (titoli + saldo di cassa di `marginStatus`, come IBKR),
+    con la variazione di oggi in € e in % sul netto di ieri (`overviewKpis(..., cashEur)` → `netEur`, `netDayPct`) e sotto «titoli − prestito IBKR». Negli altri portafogli resta «Valore».
+    La variazione in € è quella dei prezzi dei titoli: l'effetto del cambio sul prestito in dollari non entra. Il prestito è quello del report delle 06:00 UTC: dopo vendite in giornata il netto può scostarsi un po' da IBKR.
   - **Pannello Mercati (Panoramica, 25/11/2026):** due pagine da sfogliare. Indici: lancetta del VIX a fasce (calmo <20, nervoso 20–25,
     paura 25–30 giallo, paura estrema da 30 rosso), Nasdaq 100, S&P 500, VIX, VXN, EUR/USD, BTC ed ETH in dollari; variazione del giorno
     verde/rossa, prezzo che lampeggia quando cambia, aggiornamento ogni minuto con l'app in primo piano. Fuori orario sugli indici ☀️ (pre)

@@ -31,6 +31,19 @@ describe('numeri della Panoramica', () => {
     expect(k.unrealizedHistoricEur).toBeCloseTo(10.91)
   })
 
+  it('patrimonio netto come IBKR: titoli meno prestito, % di oggi sul netto di ieri', () => {
+    // Titoli 110 (ieri 100), prestito 50: netto 60, ieri 50 → +10 € = +20% (sul lordo sarebbe +10%).
+    const k = overviewKpis([row({})], { valueEur: 110, investedEur: 100, unrealizedEur: 10, missingPrices: 0 }, [], 2026, -50)
+    expect(k.netEur).toBeCloseTo(60)
+    expect(k.dayEur).toBeCloseTo(10)
+    expect(k.dayPct).toBeCloseTo(10)
+    expect(k.netDayPct).toBeCloseTo(20)
+    // Senza saldo di cassa il netto è il valore dei titoli.
+    const s = overviewKpis([row({})], { valueEur: 110, investedEur: 100, unrealizedEur: 10, missingPrices: 0 }, [], 2026)
+    expect(s).toMatchObject({ netEur: 110, cashEur: null })
+    expect(s.netDayPct).toBeCloseTo(10)
+  })
+
   it('posizioni più grandi, senza quelle chiuse', () => {
     const t = topPositions([row({ assetId: 'x', valueEur: 5 }), row({ assetId: 'y', valueEur: -50, isShort: true }), row({ assetId: 'z', qty: 0, valueEur: 0 })], 2)
     expect(t.map(r => r.assetId)).toEqual(['y', 'x'])

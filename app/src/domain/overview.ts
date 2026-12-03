@@ -16,9 +16,19 @@ export interface OverviewKpis {
   /** Plus meno minus realizzate nell'anno, e imposta stimata. */
   realizedYearEur: number
   taxYearEur: number
+  /**
+   * Patrimonio netto come IBKR: titoli + saldo di cassa (negativo = prestito sul margine).
+   * Senza dati di cassa (portafogli non IBKR) è uguale al valore dei titoli.
+   */
+  netEur: number
+  /** Saldo di cassa usato per il netto (negativo = prestito), null se non noto. */
+  cashEur: number | null
+  /** Variazione di oggi in % sul patrimonio netto di ieri, come IBKR (null senza variazione o con netto non positivo). */
+  netDayPct: number | null
 }
 
-export function overviewKpis(rows: PositionRow[], totals: PortfolioTotals, lines: FiscalLine[], year: number): OverviewKpis {
+/** `cashEur`: saldo di cassa del conto in euro (negativo = prestito IBKR), se noto. */
+export function overviewKpis(rows: PositionRow[], totals: PortfolioTotals, lines: FiscalLine[], year: number, cashEur: number | null = null): OverviewKpis {
   let dayEur = 0
   let base = 0
   let investedEur = 0
@@ -39,6 +49,9 @@ export function overviewKpis(rows: PositionRow[], totals: PortfolioTotals, lines
     base += yesterday
   }
   const inYear = lines.filter(l => l.year === year)
+  // Il prestito non cambia coi prezzi: la variazione in euro è quella dei titoli, la % si calcola sul netto di ieri.
+  const netEur = totals.valueEur + (cashEur ?? 0)
+  const netYesterday = netEur - dayEur
   return {
     valueEur: totals.valueEur,
     dayEur,
@@ -48,6 +61,9 @@ export function overviewKpis(rows: PositionRow[], totals: PortfolioTotals, lines
     unrealizedHistoricEur: totals.unrealizedEur,
     realizedYearEur: inYear.reduce((s, l) => s + l.gainEur, 0),
     taxYearEur: inYear.reduce((s, l) => s + l.taxEur, 0),
+    netEur,
+    cashEur,
+    netDayPct: base > 0 && netYesterday > 0 ? (dayEur / netYesterday) * 100 : null,
   }
 }
 
