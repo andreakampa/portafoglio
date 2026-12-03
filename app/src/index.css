@@ -962,3 +962,7 @@ button.div-bar-col:hover { background: var(--surface-2); }
   .expiring-list li { grid-template-columns: 1fr auto; }
   .expiring-list li .tag-btn { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* Notifiche della leva (MarginCard) */
+.margin-push { display: grid; gap: 6px; margin: 10px 0 4px; }
+.margin-push form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

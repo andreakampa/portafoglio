@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useMaintMarginPct } from '../data/maintMargin'
 import { parseLeverage, useMaxLeverage } from '../data/maxLeverage'
+import { parseCallPct, useLeverageAlerts } from '../data/leverageAlerts'
+import { DEFAULT_CALL_PCT } from '../domain/leverageAlerts'
 import type { Computed } from '../data/useComputedPortfolio'
 import { leverageAlert, summarizeMargin, type MarginPortfolio, type MarginSummary } from '../domain/engine/margin'
 import { DEFAULT_MAINT_PCT, marginCallChangePct } from '../domain/engine/marginStress'
@@ -58,6 +60,7 @@ export function MarginCard({ c, compact = false }: { c: Ready; compact?: boolean
         <Kpi label="Costo al giorno" value={eur(m.dailyCostEur)} hint={`stima: circa ${eur(m.monthlyCostEur)} al mese`} />
       </div>
       <LeverageForm key={String(max)} max={max} onSave={setMax} />
+      <LeveragePush />
       <p className="muted small">
         Dati IBKR del {date}; leva = valore delle posizioni (long e short) diviso patrimonio netto, prezzi di adesso.
         {m.missingPrices > 0 && ` ${m.missingPrices} titoli senza prezzo: leva approssimata.`}
@@ -108,5 +111,46 @@ function LeverageForm({ max, onSave }: { max: number | null; onSave: (v: number 
       {max !== null && <button type="button" className="linklike" onClick={() => save(null)}>Togli</button>}
       {error && <span className="neg small" role="alert"> {error}</span>}
     </form>
+  )
+}
+
+/** Notifiche sul telefono: il Worker ricalcola la leva ogni ora nei giorni di borsa (vedi domain/leverageAlerts.ts). */
+function LeveragePush() {
+  const [cfg, save] = useLeverageAlerts()
+  const on = cfg.push !== false
+  const saved = cfg.callPct ?? DEFAULT_CALL_PCT
+  const [text, setText] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const shown = text ?? String(saved).replace('.', ',')
+  const fail = () => setError('Non sono riuscito a salvare.')
+  return (
+    <div className="margin-push">
+      <label className="check">
+        <input type="checkbox" checked={on} onChange={e => { setError(''); save({ push: e.target.checked }).catch(fail) }} /> Avvisami sul telefono
+      </label>
+      {on && (
+        <form
+          className="inline"
+          onSubmit={e => {
+            e.preventDefault()
+            const v = parseCallPct(shown)
+            if (v === null) return setError('Scrivi una percentuale da 1 a 90.')
+            setError('')
+            save({ callPct: v }).then(() => setText(null)).catch(fail)
+          }}
+        >
+          <label className="inline">
+            e se la margin call è a meno di
+            <input type="text" inputMode="decimal" value={shown} onChange={e => setText(e.target.value)} style={{ width: '3.5em' }} />%
+          </label>
+          {text !== null && <button type="submit" className="btn btn-ghost">Salva</button>}
+        </form>
+      )}
+      {error && <span className="neg small" role="alert">{error}</span>}
+      <p className="muted small">
+        Ogni ora, dal lunedì al venerdì dalle 9 alle 22, con i prezzi di adesso e il saldo IBKR dell'ultima notte. Ogni avviso arriva una volta sola e si
+        riarma quando la leva torna sotto. Usa le notifiche della <Link to="/watchlist">Watchlist</Link>: se non le hai attivate su questo telefono, attivale lì.
+      </p>
+    </div>
   )
 }

@@ -2,7 +2,7 @@
 // Si lancia con npm run test:workers (insieme agli altri test dei Worker).
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
-import { BACKUP_DAILY_TTL, BACKUP_MONTHLY_TTL, backupKeys, runAlerts, runBackup, sync } from '../ibkr-sync/src/worker.js'
+import { BACKUP_DAILY_TTL, BACKUP_MONTHLY_TTL, backupKeys, runAlerts, runBackup, runLeverage, sync } from '../ibkr-sync/src/worker.js'
 
 const env = { EMULATOR: '1', DB_URL: 'http://db.test', UID: 'u1', PORTFOLIO_ID: 'P1', IBKR_TOKEN: 't', IBKR_QUERY_ID: 'q' }
 const realFetch = globalThis.fetch
@@ -126,5 +126,51 @@ describe('ibkr-sync: copia di sicurezza notturna', () => {
     assert.equal(kv.store.size, 0)
     assert.equal(puts[0].ok, false)
     assert.match(puts[0].error, /503/)
+  })
+})
+
+describe('ibkr-sync: notifiche della leva', () => {
+  afterEach(() => { globalThis.fetch = realFetch })
+
+  const portfolio = {
+    assets: { a: { ticker: 'AAA', valuta: 'USD', tipoAsset: 'stock', transactions: [{ id: '1', date: '2026-01-02', type: 'buy', qty: 100, price: 80, exchangeRate: 1 }] } },
+    marginStatus: { date: '2026-12-03', baseCurrency: 'EUR', baseCash: -4000, balances: [{ currency: 'EUR', endingCash: -4000, accrued: 0, ratePct: 5 }] },
+  }
+
+  function fakeFetch(db) {
+    const writes = []
+    globalThis.fetch = async (url, init = {}) => {
+      const u = new URL(String(url))
+      if (u.host.includes('yahoo')) return new Response(JSON.stringify({ chart: { result: [{ meta: { symbol: 'AAA', regularMarketPrice: 125, currency: 'USD' }, indicators: { quote: [{ close: [125] }] } }] } }))
+      if (u.host.includes('er-api')) return new Response(JSON.stringify({ result: 'success', rates: { USD: 1.25 } }))
+      const p = decodeURIComponent(u.pathname).replace(/\.json$/, '').replace(/^\//, '')
+      if ((init.method ?? 'GET') !== 'GET') { writes.push({ path: p, body: JSON.parse(init.body) }); return new Response('{}') }
+      return new Response(JSON.stringify(db[p] ?? null))
+    }
+    return writes
+  }
+
+  it('leva oltre la soglia: salva lo stato con l\'avviso mandato e non lo ripete', async () => {
+    const db = { 'users/u1/portfolio_state/portfolios/P1': portfolio, 'users/u1/settings/maxLeverage': 1.5 }
+    const writes = fakeFetch(db)
+    const r = await runLeverage(env, new Date('2026-12-04T15:00:00Z'))
+    // 100 × 125 $ / 1,25 = 10.000 €; patrimonio 6.000 € → 1,67x
+    assert.ok(Math.abs(r.leverage - 1.667) < 0.01, JSON.stringify(r))
+    assert.deepEqual(r.notices, ['over'])
+    const state = writes.find(w => w.path === 'alerts_state/leverage').body
+    assert.equal(state.fired.over, true)
+    assert.equal(state.prices.AAA.price, 125)
+
+    db['alerts_state/leverage'] = state
+    const again = await runLeverage(env, new Date('2026-12-04T16:00:00Z'))
+    assert.deepEqual(again.notices, [])
+  })
+
+  it('notifiche spente dall\'app: non scarica prezzi', async () => {
+    const db = { 'users/u1/portfolio_state/portfolios/P1': portfolio, 'users/u1/settings/maxLeverage': 1.5, 'users/u1/settings/leverageAlerts': { push: false } }
+    fakeFetch(db)
+    const r = await runLeverage(env)
+    assert.equal(r.skipped, 'spento')
+    assert.equal(r.refreshed, 0)
   })
 })

@@ -9,8 +9,9 @@
   "observability": { "enabled": true },
   // Ogni giorno alle 06:00 UTC (7:00 in Italia d'inverno, 8:00 d'estate) la sincronizzazione IBKR;
   // ogni 15 minuti il controllo delle soglie di prezzo delle watchlist (notifiche push);
-  // alle 02:30 UTC la copia di sicurezza del database in KV (BACKUPS).
-  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *", "30 2 * * *"] },
+  // alle 02:30 UTC la copia di sicurezza del database in KV (BACKUPS);
+  // ogni ora dalle 8 alle 21 UTC, lunedì-venerdì, la leva del conto IBKR (notifiche push).
+  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *", "30 2 * * *", "0 8-21 * * 1-5"] },
   // Copie di sicurezza notturne (spazio KV gruzzolo-backup, creato il 04/12/2026).
   "kv_namespaces": [{ "binding": "BACKUPS", "id": "23d9490c5b0d489ca29144b79c92cb0b" }],
   "vars": {
