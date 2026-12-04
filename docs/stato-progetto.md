@@ -31,6 +31,9 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     **`main` protetto (04/12/2026):** ruleset GitHub «main protetto» (id 28791556): niente cancellazione né riscrittura, si unisce solo con `test-e-build` verde, nessuna eccezione.
     **Backup notturno:** `runBackup` in `ibkr-sync` (cron 02:30 UTC) copia nel KV `BACKUPS` solo i dati dell'admin (`users/<uid admin>`, `admins`, `notice`), uniti come testo senza leggerli (giornaliere 31 giorni, mensili 400).
     **Decisione di Andrea (04/12/2026): nelle copie mai i dati degli amici** (nemmeno `members`); vale anche per i backup locali (`node tools/backup.mjs`).
+    **Copia fuori da Cloudflare (decisa il 04/12/2026):** il primo del mese `runBackup` comprime e cifra la copia (AES-256-GCM, secret `BACKUP_KEY`, copia in `.backup/backup-key.txt`)
+    e la carica su Google Drive, cartella «Gruzzolo - copie di sicurezza» (ultime 12; `workers/ibkr-sync/src/drive.js`, permesso `drive.file`). Esito in `backup_state.drive`.
+    Autorizzazione una tantum: `node tools/drive-autorizza.mjs` dal PC (client OAuth «App desktop» in `.backup/drive-oauth-client.json`). Apertura: `node tools/decifra-backup.mjs <file.grz>`.
     esito in `backup_state` (leggibile solo dall'admin, card «Copia di sicurezza» in Impostazioni). Ripristino: vedi readme.
 - **Account degli amici (25/11/2026, PR account-amici):** decisioni di Andrea: sospensione → 30 giorni di sola lettura con avviso a ogni accesso
     e email già scritta → poi "Cancella i dati" (le regole lo permettono all'admin solo dopo `members/{uid}/deleteAfter`, e solo come cancellazione: l'admin non legge né scrive i dati degli altri).

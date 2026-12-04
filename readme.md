@@ -48,6 +48,8 @@ Prove con gli emulatori: `firebase emulators:start --only auth,database`, poi su
 - 02:30 UTC: copia dei dati dell'amministratore (`users/<uid admin>`, `admins`, `notice`; niente amici invitati) nel KV `BACKUPS`
   (giornaliere per 31 giorni, quella del primo del mese per 400 giorni);
   l'esito è in `backup_state` e si vede in Impostazioni (solo amministratore)
+  - il primo del mese la stessa copia, compressa e cifrata, va anche su Google Drive (cartella «Gruzzolo - copie di sicurezza», ultime 12):
+    si apre con `node tools/decifra-backup.mjs <file.grz>` (chiave in `.backup/backup-key.txt`)
 
 Pubblicazione: `npx wrangler@4 deploy -c workers/<nome>/wrangler.jsonc`. Test: `npm run test:workers`.
 
