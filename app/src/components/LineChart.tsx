@@ -22,8 +22,8 @@ export interface Band {
   color: string
   upper: { date: string; v: number }[]
   lower: { date: string; v: number }[]
-  /** Come scrivere la differenza nel mirino (di base in euro col formato del grafico). */
-  formatDiff?: (diff: number, date: string) => string
+  /** Etichetta a destra, all'altezza della fascia nell'ultimo giorno (es. il prestito in % dei soldi tuoi). */
+  endLabel?: string
 }
 
 interface Props {
@@ -149,7 +149,7 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   min -= pad
   max += pad
 
-  const labelW = visible.length > 1 ? 92 : 12
+  const labelW = visible.length > 1 || allBands.some(b => b.endLabel) ? 92 : 12
   const left = 8
   const right = width - labelW
   const top = 10
@@ -253,8 +253,14 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
   }
 
   // Etichette a fine linea: si scostano solo quanto basta per non sovrapporsi.
-  const ends = visible
-    .map(s => ({ s, v: s.points.at(-1)!.v }))
+  // La fascia ha la sua etichetta (colore della fascia) a metà fra le due linee.
+  const showEnds = visible.length > 1 || bands.some(b => b.endLabel)
+  const ends = [
+    ...visible.map(s => ({ key: s.key, v: s.points.at(-1)!.v, text: format(s.points.at(-1)!.v), color: undefined as string | undefined })),
+    ...bands
+      .filter(b => b.endLabel && b.upper.length && b.lower.length)
+      .map(b => ({ key: b.key, v: (b.upper.at(-1)!.v + b.lower.at(-1)!.v) / 2, text: b.endLabel!, color: b.color })),
+  ]
     .sort((a, b) => y(a.v) - y(b.v))
     .map(e => ({ ...e, ly: y(e.v) }))
   for (let i = 1; i < ends.length; i++) if (ends[i]!.ly - ends[i - 1]!.ly < 14) ends[i]!.ly = ends[i - 1]!.ly + 14
@@ -286,7 +292,7 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
           const u = hd ? valueAt(b.upper, hd) : undefined
           const l = hd ? valueAt(b.lower, hd) : undefined
           return (
-            <li key={b.key}><span className="key-band" style={{ color: b.color }} />{u !== undefined && l !== undefined && <b>{b.formatDiff ? b.formatDiff(u - l, hd!) : format(u - l)}</b>}{b.name}</li>
+            <li key={b.key}><span className="key-band" style={{ color: b.color }} />{u !== undefined && l !== undefined && <b>{format(u - l)}</b>}{b.name}</li>
           )
         })}
       </ul>
@@ -341,8 +347,8 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
             points={s.points.map(p => `${x(idx.get(p.date)!)},${y(p.v)}`).join(' ')}
           />
         ))}
-        {visible.length > 1 && ends.map(e => (
-          <text key={e.s.key} x={right + 6} y={e.ly + 4} className="chart-end">{format(e.v)}</text>
+        {showEnds && ends.map(e => (
+          <text key={e.key} x={right + 6} y={e.ly + 4} className={`chart-end${e.color ? ' chart-end-band' : ''}`} style={e.color ? { fill: e.color } : undefined}>{e.text}</text>
         ))}
         {[0, Math.floor((dates.length - 1) / 2), dates.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i, k, arr) => (
           <text key={i} x={x(i)} y={height - 6} className="chart-tick" textAnchor={k === 0 ? 'start' : k === arr.length - 1 ? 'end' : 'middle'}>{fmtDay(dates[i]!)}</text>

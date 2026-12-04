@@ -293,13 +293,10 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const colorOf = (key: ToggleKey) => (key === 'gspc' ? 'var(--series-2)' : key === 'ndx' ? 'var(--series-3)' : key === 'margin' ? 'var(--neg)' : 'var(--muted)')
   const showDebt = hasMargin && prefs.show.margin
   // Il prestito è una fascia sopra il patrimonio netto: blu + rosso = valore dei titoli, senza altre linee.
-  // Nel mirino il prestito si legge in % dei soldi tuoi (scelta di Andrea, 04/12/2026): 27% = per ogni 100 € tuoi, 27 € presi a prestito.
-  const ownByDate = useMemo(() => new Map(data.own.points.map(p => [p.date, p.v])), [data.own])
-  const debtPct = useCallback((debt: number, date: string) => {
-    const own = ownByDate.get(date)
-    return own && own > 0 ? `${pct(debt / own * 100).replace(/^\+/, '')}` : eur(debt)
-  }, [ownByDate])
-  const bands: Band[] = view === 'value' && showDebt ? [{ key: 'b', name: 'Prestito IBKR (in % dei soldi tuoi)', color: 'var(--neg)', upper: data.value.points, lower: data.net.points, formatDiff: debtPct }] : []
+  // A destra del grafico il prestito in % dei soldi tuoi (scelta di Andrea, 04/12/2026): 27% = per ogni 100 € tuoi, 27 € presi a prestito.
+  const lastOwn = data.own.points.at(-1)?.v
+  const lastDebtPct = lastOwn && lastOwn > 0 ? `${pct(((data.debt.at(-1) ?? 0) / lastOwn) * 100).replace(/^\+/, '')}` : undefined
+  const bands: Band[] = view === 'value' && showDebt ? [{ key: 'b', name: 'Prestito IBKR', color: 'var(--neg)', upper: data.value.points, lower: data.net.points, endLabel: lastDebtPct }] : []
   const series: LineSeries[] =
     view === 'value'
       ? hasMargin
@@ -376,7 +373,7 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
           </p>
           {view === 'value' && hasMargin && lastValue !== undefined && (
             <p className="chart-breakdown small">
-              Titoli {eur(lastValue)} − prestito IBKR {eur(lastDebt)} = patrimonio netto <b>{eur(lastNet)}</b> · <Link to="/margine">Dettagli del prestito</Link>
+              <span className="bd-gross">Titoli {eur(lastValue)}</span> − <span className="bd-debt">prestito IBKR {eur(lastDebt)}</span> = <span className="bd-net">patrimonio netto <b>{eur(lastNet)}</b></span> · <Link to="/margine">Dettagli del prestito</Link>
             </p>
           )}
           <div className="chart-toggles" role="group" aria-label={view === 'value' ? 'Linee da mostrare' : 'Indici da confrontare'}>

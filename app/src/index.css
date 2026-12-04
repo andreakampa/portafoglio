@@ -337,7 +337,12 @@ textarea {
 .chart-tick { font-size: 11px; fill: var(--muted); }
 .chart-end { font-size: 12px; fill: var(--text); font-variant-numeric: tabular-nums; }
 .chart-breakdown { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgb(127 127 127 / 8%)); color: var(--muted); line-height: 1.6; }
-.chart-breakdown b { color: var(--text); }
+.chart-breakdown b { color: inherit; }
+/* Sottrazione con i colori del grafico, smorzati: titoli neutri, prestito rosso tenue, netto blu della linea. */
+.chart-breakdown .bd-gross { color: var(--text); }
+.chart-breakdown .bd-debt { color: color-mix(in srgb, var(--neg) 75%, var(--muted)); }
+.chart-breakdown .bd-net { color: color-mix(in srgb, var(--series-1) 80%, var(--text)); }
+.chart-end-band { font-weight: 600; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 6px; padding: 0; font-size: .85rem; color: var(--muted); }
 .chart-legend li { display: flex; align-items: center; gap: 6px; }
 .chart-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
