@@ -45,8 +45,11 @@ Prove con gli emulatori: `firebase emulators:start --only auth,database`, poi su
 **`ibkr-sync`** (solo cron, nessun indirizzo pubblico)
 - 06:00 UTC: report Flex IBKR → portafoglio IBKR su Firebase
 - ogni 15 minuti: soglie delle watchlist → notifiche push
-- 02:30 UTC: copia di tutto il database nel KV `BACKUPS` (giornaliere per 31 giorni, quella del primo del mese per 400 giorni);
+- 02:30 UTC: copia dei dati dell'amministratore (`users/<uid admin>`, `admins`, `notice`; niente amici invitati) nel KV `BACKUPS`
+  (giornaliere per 31 giorni, quella del primo del mese per 400 giorni);
   l'esito è in `backup_state` e si vede in Impostazioni (solo amministratore)
+  - il primo del mese la stessa copia, compressa e cifrata, va anche su Google Drive (cartella «Gruzzolo - copie di sicurezza», ultime 12):
+    si apre con `node tools/decifra-backup.mjs <file.grz>` (chiave in `.backup/backup-key.txt`)
 
 Pubblicazione: `npx wrangler@4 deploy -c workers/<nome>/wrangler.jsonc`. Test: `npm run test:workers`.
 
@@ -57,4 +60,7 @@ npx wrangler@4 kv key list --binding BACKUPS --remote -c workers/ibkr-sync/wrang
 npx wrangler@4 kv key get "giornaliero/2026-12-04.json" --binding BACKUPS --remote -c workers/ibkr-sync/wrangler.jsonc > .backup/ripristino.json
 ```
 
-Poi, solo con l'OK di Andrea e dopo un backup del database attuale: `firebase database:set / .backup/ripristino.json`.
+La copia ha la forma `{ admins, notice, users: { <uid>: … } }`. Poi, solo con l'OK di Andrea e dopo un backup (`node tools/backup.mjs`),
+si rimette **solo** la parte che serve, per esempio `users/<uid>` (estratta dal file in `.backup/utente.json`):
+`firebase database:set /users/<uid> .backup/utente.json`. **Mai** `database:set /` o `database:update /` con la copia intera:
+cancellerebbe i dati degli amici, che nella copia non ci sono.

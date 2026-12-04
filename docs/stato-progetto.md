@@ -1,4 +1,4 @@
-# Stato del progetto — aggiornato al 04/12/2026
+# Stato del progetto — aggiornato al 05/12/2026
 
 ## Obiettivo
 Un'app (PWA, telefono e PC) per seguire più portafogli (IBKR dichiarativo, Mediolanum e Trade Republic
@@ -22,13 +22,18 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
   - **Sicurezza e chiusura del sito vecchio (04/12/2026, decisione di Andrea):** il sito vecchio (`index.html`, `js/`, `css/`, `favicon/`) e il Worker
     `ibkr-relay` sono tolti dal repository; GitHub Pages pubblica solo `tools/github-pages/index.html`, che rimanda a miogruzzolo.pages.dev.
     `finance-proxy` accetta solo `https://miogruzzolo.pages.dev`. Il token Flex non serve più su Firebase (`users/{uid}/ibkr_config/token`): la sincronizzazione
-    usa il secret `IBKR_TOKEN`, `tools/scarica-flex.mjs` legge `.backup/ibkr-token.txt`. Da fare dal PC: cancellare il Worker `ibkr-relay` su Cloudflare
-    e togliere il token da Firebase (con backup e OK di Andrea).
+    usa il secret `IBKR_TOKEN`, `tools/scarica-flex.mjs` legge `.backup/ibkr-token.txt`. Fatto il 04/12/2026: Worker `ibkr-relay` cancellato su Cloudflare,
+    token e relayUrl tolti da Firebase (con backup e OK di Andrea).
     **Intestazioni di sicurezza** su Cloudflare Pages: `dist/_headers` creato alla build da `SECURITY_HEADERS` in `app/src/security/csp.ts`
     (CSP con `frame-ancestors 'none'`, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS, COOP).
     **Librerie:** aggiornate, `npm audit` a 0 avvisi (override in `app/package.json` per grpc-js, glob, minimatch: dipendenze di Firestore e della PWA, non usate nel browser);
     Dependabot settimanale (`.github/dependabot.yml`).
-    **Backup notturno:** `runBackup` in `ibkr-sync` (cron 02:30 UTC) copia tutto il database nel KV `BACKUPS` senza leggerlo (giornaliere 31 giorni, mensili 400);
+    **`main` protetto (04/12/2026):** ruleset GitHub «main protetto» (id 28791556): niente cancellazione né riscrittura, si unisce solo con `test-e-build` verde, nessuna eccezione.
+    **Backup notturno:** `runBackup` in `ibkr-sync` (cron 02:30 UTC) copia nel KV `BACKUPS` solo i dati dell'admin (`users/<uid admin>`, `admins`, `notice`), uniti come testo senza leggerli (giornaliere 31 giorni, mensili 400).
+    **Decisione di Andrea (04/12/2026): nelle copie mai i dati degli amici** (nemmeno `members`); vale anche per i backup locali (`node tools/backup.mjs`).
+    **Copia fuori da Cloudflare (decisa il 04/12/2026):** il primo del mese `runBackup` comprime e cifra la copia (AES-256-GCM, secret `BACKUP_KEY`, copia in `.backup/backup-key.txt`)
+    e la carica su Google Drive, cartella «Gruzzolo - copie di sicurezza» (ultime 12; `workers/ibkr-sync/src/drive.js`, permesso `drive.file`). Esito in `backup_state.drive`.
+    Autorizzazione una tantum: `node tools/drive-autorizza.mjs` dal PC (client OAuth «App desktop» in `.backup/drive-oauth-client.json`). Apertura: `node tools/decifra-backup.mjs <file.grz>`.
     esito in `backup_state` (leggibile solo dall'admin, card «Copia di sicurezza» in Impostazioni). Ripristino: vedi readme.
 - **Account degli amici (25/11/2026, PR account-amici):** decisioni di Andrea: sospensione → 30 giorni di sola lettura con avviso a ogni accesso
     e email già scritta → poi "Cancella i dati" (le regole lo permettono all'admin solo dopo `members/{uid}/deleteAfter`, e solo come cancellazione: l'admin non legge né scrive i dati degli altri).
@@ -227,7 +232,6 @@ Prove nel browser: Chrome headless + emulatori con la copia del backup (script i
 - Dopo qualche giorno di uso: i movimenti inseriti a mano nella v2 tornano con i numeri attesi? (verificato solo sugli emulatori)
 - I prospetti di Mediolanum e Trade Republic (plus, minus, cassetto) per confrontarli con il motore.
 - I punti fiscali incerti elencati in fondo a [regole-fiscali.md](regole-fiscali.md).
-- Cancellare dalla cartella Download la chiave `calcolo-pmc-firebase-adminsdk-*.json` (è già su Cloudflare).
 - Emulatori Firebase lasciati accesi da questa sessione (processi Java in background): si chiudono con il riavvio del PC.
 
 ## Strumenti utili (`tools/`)

@@ -1,6 +1,6 @@
 // ibkr-sync — ogni mattina scarica il report Flex di IBKR e aggiorna il portafoglio su Firebase.
 // Ogni 15 minuti controlla anche le soglie di prezzo delle watchlist e manda le notifiche push.
-// Ogni notte salva una copia di sicurezza di tutto il database in Cloudflare KV (binding BACKUPS).
+// Ogni notte salva una copia di sicurezza dei dati dell'amministratore in Cloudflare KV (binding BACKUPS).
 // Ogni ora nei giorni di borsa ricalcola la leva del conto IBKR e avvisa sul telefono se supera la soglia.
 // Nessun indirizzo pubblico: parte solo dal cron di Cloudflare (vedi wrangler.jsonc).
 //
@@ -11,6 +11,7 @@
 //   UID             utente Firebase proprietario del conto IBKR
 //   PORTFOLIO_ID    portafoglio IBKR dentro portfolio_state
 //   VAPID_PRIVATE   chiave privata VAPID per le notifiche push (la pubblica è in VAPID_PUBLIC)
+//   BACKUP_KEY, GDRIVE_*  copia mensile cifrata su Google Drive (facoltativi, vedi src/drive.js)
 // Variabili: DB_URL; DRY_RUN = "1" per calcolare senza scrivere; EMULATOR = "1" per gli emulatori locali.
 
 import { parseFlex } from '../../../app/src/domain/ibkr/flex.ts'
@@ -19,6 +20,7 @@ import { alertText, checkAlerts, planQuotes, WORKER_SUBREQUESTS } from '../../..
 import { checkLeverage, leverageNow, openSymbols } from '../../../app/src/domain/leverageAlerts.ts'
 import { parseYahoo } from '../../../app/src/lib/prices.ts'
 import { sendPush } from '../../../app/src/lib/webpush.ts'
+import { uploadMonthly } from './drive.js'
 
 const ALERTS_CRON = '*/15 * * * *'
 const BACKUP_CRON = '30 2 * * *'
@@ -168,9 +170,10 @@ export async function sync(env, { xml } = {}) {
 }
 
 // ── Copia di sicurezza notturna ──────────────────────────────────────────────
-// Tutto il database così com'è (i dati degli amici restano cifrati: il Worker non ha le loro chiavi).
+// Solo i dati dell'amministratore (users/<uid admin>) più `admins` e `notice`: niente amici invitati, nemmeno `members`
+// (decisione di Andrea del 04/12/2026: un amico cancellato deve sparire davvero; per i suoi dati c'è l'export dall'app).
 // Le copie giornaliere si cancellano da sole dopo 31 giorni; quella del primo del mese resta 400 giorni.
-// Il file non viene letto né interpretato (il piano gratuito dà pochi millisecondi di calcolo): si copia e basta.
+// I dati non vengono letti né interpretati (il piano gratuito dà pochi millisecondi di calcolo): si uniscono come testo.
 const DAY = 86400
 export const BACKUP_DAILY_TTL = 31 * DAY
 export const BACKUP_MONTHLY_TTL = 400 * DAY
@@ -194,15 +197,36 @@ export async function runBackup(env, now = new Date()) {
     const base = env.DB_URL.replace(/\/+$/, '')
     const ns = env.DB_NS ? `?ns=${env.DB_NS}` : ''
     const auth = env.EMULATOR === '1' ? { Authorization: 'Bearer owner' } : { Authorization: `Bearer ${token}` }
-    const r = await fetch(`${base}/.json${ns}`, { headers: auth })
-    if (!r.ok) throw new Error(`Lettura del database: HTTP ${r.status}`)
-    const body = await r.arrayBuffer()
-    if (body.byteLength < 2 || new TextDecoder().decode(body.slice(0, 1)) !== '{') throw new Error('Il database è arrivato vuoto o non valido')
+    const raw = async path => {
+      const r = await fetch(`${base}/${path}.json${ns}`, { headers: auth })
+      if (!r.ok) throw new Error(`Lettura del database (${path}): HTTP ${r.status}`)
+      return (await r.text()).trim()
+    }
+    const admins = JSON.parse(await raw('admins')) ?? {}
+    const uids = Object.keys(admins).filter(uid => admins[uid] === true && /^[A-Za-z0-9_-]{1,128}$/.test(uid))
+    if (!uids.length) throw new Error('Nessun amministratore nel database: copia non fatta')
+    const users = []
+    for (const uid of uids) {
+      const u = await raw(`users/${uid}`)
+      if (!u.startsWith('{')) throw new Error(`I dati dell'amministratore sono arrivati vuoti o non validi`)
+      users.push(`${JSON.stringify(uid)}:${u}`)
+    }
+    const text = `{"admins":${JSON.stringify(admins)},"notice":${await raw('notice')},"users":{${users.join(',')}}}`
+    const body = new TextEncoder().encode(text)
     if (body.byteLength > KV_MAX_BYTES) throw new Error(`Database troppo grande per una copia in KV (${body.byteLength} byte)`)
     for (const { key, ttl } of keys) {
       await env.BACKUPS.put(key, body, { expirationTtl: ttl, metadata: { at: now.toISOString(), bytes: body.byteLength } })
     }
     const state = { ok: true, at: now.toISOString(), keys: keys.map(k => k.key), bytes: body.byteLength }
+    // Il primo del mese anche la copia cifrata su Google Drive (se è stata autorizzata). Un errore qui non annulla la copia in KV.
+    if (keys.length > 1 && env.GDRIVE_REFRESH_TOKEN && env.BACKUP_KEY) {
+      try {
+        const up = await uploadMonthly(env, `gruzzolo-${keys[1].key.slice(8, 15)}.grz`, body)
+        state.drive = { ok: true, at: now.toISOString(), name: up.name, bytes: up.bytes }
+      } catch (e) {
+        state.drive = { ok: false, at: now.toISOString(), error: String(e.message).slice(0, 300) }
+      }
+    }
     await db.put('backup_state', state)
     return state
   } catch (e) {

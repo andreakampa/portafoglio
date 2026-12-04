@@ -90,22 +90,46 @@ describe('ibkr-sync: copia di sicurezza notturna', () => {
     return { store, async put(key, value, opts) { store.set(key, { value, opts }) } }
   }
 
-  it('salva tutto il database in KV con scadenza e scrive l\'esito', async () => {
+  it('salva in KV solo i dati dell\'amministratore, con scadenza, e scrive l\'esito', async () => {
     const puts = []
+    const reads = []
+    const db = {
+      admins: { u1: true },
+      notice: null,
+      'users/u1': { x: 1 },
+      'users/amico': { segreto: 1 },
+      members: { amico: { email: 'amico@example.com' } },
+    }
     globalThis.fetch = async (url, init = {}) => {
       if ((init.method ?? 'GET') === 'PUT') { puts.push({ url: String(url), body: JSON.parse(init.body) }); return new Response('{}') }
-      assert.equal(String(url), 'http://db.test/.json')
-      return new Response('{"users":{"u1":{"x":1}}}')
+      const path = String(url).replace('http://db.test/', '').replace(/\.json$/, '')
+      reads.push(path)
+      return new Response(JSON.stringify(db[path] ?? null))
     }
     const kv = fakeKv()
     const r = await runBackup({ ...env, BACKUPS: kv }, new Date('2026-12-04T02:30:00Z'))
     assert.equal(r.ok, true)
+    assert.deepEqual(reads, ['admins', 'users/u1', 'notice'])
     assert.deepEqual([...kv.store.keys()], ['giornaliero/2026-12-04.json'])
     const saved = kv.store.get('giornaliero/2026-12-04.json')
-    assert.equal(new TextDecoder().decode(saved.value), '{"users":{"u1":{"x":1}}}')
+    const copy = JSON.parse(new TextDecoder().decode(saved.value))
+    assert.deepEqual(copy, { admins: { u1: true }, notice: null, users: { u1: { x: 1 } } })
+    assert.ok(!JSON.stringify(copy).includes('amico'), 'niente dati degli amici')
     assert.equal(saved.opts.expirationTtl, BACKUP_DAILY_TTL)
     assert.equal(puts[0].url, 'http://db.test/backup_state.json')
     assert.equal(puts[0].body.ok, true)
+  })
+
+  it('senza amministratori non salva nulla', async () => {
+    const puts = []
+    globalThis.fetch = async (url, init = {}) => {
+      if ((init.method ?? 'GET') === 'PUT') { puts.push(JSON.parse(init.body)); return new Response('{}') }
+      return new Response('null')
+    }
+    const kv = fakeKv()
+    await assert.rejects(runBackup({ ...env, BACKUPS: kv }), /Nessun amministratore/)
+    assert.equal(kv.store.size, 0)
+    assert.equal(puts[0].ok, false)
   })
 
   it('il primo del mese tiene anche la copia mensile', () => {

@@ -9,7 +9,7 @@ Regole fiscali applicate dal motore: [docs/regole-fiscali.md](docs/regole-fiscal
 - Unire su `main` = pubblicare: GitHub Actions (`.github/workflows/pages.yml`) rifà i test; su GitHub Pages (`/portafoglio/`)
   resta solo una pagina che rimanda a Gruzzolo (sito vecchio chiuso il 04/12/2026). Gruzzolo è su
   https://miogruzzolo.pages.dev: Cloudflare Pages la ricompila da solo a ogni unione su main (`npm run build:gruzzolo`). Su questo repository l'auto-merge non è abilitato.
-- **Dati veri su Firebase:** prima un backup (`firebase database:get / -o .backup/database-<data>.json`), poi modifiche
+- **Dati veri su Firebase:** prima un backup (`node tools/backup.mjs`: solo i dati dell'admin, mai quelli degli amici), poi modifiche
   solo con l'OK esplicito di Andrea. Mostra prima cosa cambierà.
 - Mai mostrare secret (token IBKR, chiave dell'account di servizio): leggili da file e passali via stdin.
 
