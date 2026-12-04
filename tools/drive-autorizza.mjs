@@ -73,7 +73,7 @@ for (const [name, value] of Object.entries(secrets)) {
 }
 
 // 4. Prova: carica l'ultimo backup locale e lo riapre.
-const last = fs.readdirSync(DIR).filter(f => /^database-.*\.json$/.test(f)).sort().at(-1)
+const last = fs.readdirSync(DIR).filter(f => /^database-\d{8}-\d{6}\.json$/.test(f)).sort().at(-1)
 if (!last) { console.log('Nessun backup locale per la prova (lancia node tools/backup.mjs e riprova).'); process.exit(0) }
 const bytes = new Uint8Array(fs.readFileSync(path.join(DIR, last)))
 const parsed = JSON.parse(Buffer.from(bytes).toString('utf8'))
