@@ -18,7 +18,7 @@ Regole fiscali applicate dal motore: [docs/regole-fiscali.md](docs/regole-fiscal
 |---|---|
 | `app/` | Gruzzolo: Vite + React + TypeScript + PWA. `src/domain/` motore puro con test, `src/pages/` schermate |
 | `workers/finance-proxy` | proxy Yahoo/cambi + `/chat` Gemini (chiave dell'utente). Solo il sito pubblicato (in locale la v2 passa da `/__proxy` di Vite), limite al minuto per IP |
-| `workers/ibkr-sync` | cron giornaliero 06:00 UTC: report Flex → portafoglio IBKR su Firebase; cron ogni 15 min: soglie delle watchlist → notifiche push; cron 02:30 UTC: copia del database in KV `BACKUPS` (31 giorni + mensili) (secret su Cloudflare) |
+| `workers/ibkr-sync` | cron giornaliero 06:00 UTC: report Flex → portafoglio IBKR su Firebase; cron ogni 15 min: soglie delle watchlist → notifiche push; cron 02:30 UTC: copia del database in KV `BACKUPS` (31 giorni + mensili); cron orario lun-ven 8-21 UTC: leva IBKR → notifiche push (secret su Cloudflare) |
 | `database.rules.json`, `tests/rules.test.mjs` | regole Firebase (inviti monouso, membri, admin) e loro test |
 | `tools/` | confronti e riconciliazioni sui dati del backup locale |
 | `.backup/` | backup e report con dati personali: **escluso da git**, mai pubblicarlo |

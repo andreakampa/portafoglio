@@ -93,6 +93,13 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     o 🌇 (sera) con la variazione del future (Yahoo non dà il pre-mercato degli indici); festività USA non considerate.
     Futures: ES, NQ, YM, RTY con sentiment di apertura (media oltre ±0,30%). Tutto da Yahoo via proxy, logica in `domain/market.ts`.
     Riapertura dei futures (domenica sera, dopo la pausa delle 17 NY): se Yahoo tiene fermo il prezzo vale l'ultima barra da 5 minuti; se il prezzo ha più di 20 minuti a mercato aperto si scrive «prezzo in arrivo» e non entra nel sentiment (`futureStale`).
+  - **Minus in scadenza (04/12/2026):** nel Fiscale (anno in corso) riquadro «Minus che scadono il 31/12» con le vendite proposte (prima i titoli con più guadagno,
+    esclusi ETF/fondi, crypto e short; quantità parziale per eccesso), minus usate e tasse risparmiate (26% delle minus usate), tasto «Simula» per titolo e
+    «Metti tutto nel Simulatore». Cifre dal motore vero (`simulate`). Avviso in Panoramica a novembre e dicembre per ogni portafoglio. Motore `domain/expiringLosses.ts`,
+    schermate `components/ExpiringLosses.tsx`.
+  - **Notifiche della leva (04/12/2026):** cron `0 8-21 * * 1-5` di `ibkr-sync` (`runLeverage`): leva coi prezzi Yahoo di adesso e il saldo `marginStatus`,
+    notifica push «vicina» (≥90% della soglia), «oltre» e «margin call vicina» (calo che la fa scattare < `callPct`, di base 10%); una volta sola, si riarma con un margine del 2%.
+    Impostazioni in `users/{uid}/settings/leverageAlerts` (`push`, `callPct`), stato e ultimi prezzi in `alerts_state/leverage`. Logica in `domain/leverageAlerts.ts`.
   - **Note:** idee, prossime mosse, titoli da monitorare ed eventi con data, sincronizzate tra dispositivi.
   - **Dividendi (29/11/2026, menu Dividendi; anche dal riquadro Dividendi di Posizioni):** tutti i dividendi del portafoglio come nel sito vecchio:
     filtro per anno e titolo, totali (lordo, ritenute, imposta 26%, netto), barre per mese o per anno, somma per titolo, lista completa e CSV.
@@ -128,7 +135,7 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
   per valuta e totale in €), **leva** = esposizione lorda (long + |short|) / patrimonio netto, interessi pagati nell'anno + maturati, costo stimato al giorno e al mese
   (tasso attuale, 360 giorni; 365 per GBP/CAD/AUD…). Compare solo per i portafogli con `marginStatus`.
 - **Avviso leva:** campo "Leva massima" nel riquadro, **salvato su Firebase** (`users/{uid}/settings/maxLeverage`, uguale su tutti i dispositivi e in tempo reale);
-  avviso giallo sopra il 90% della soglia, rosso sopra la soglia. Da fare, se serve: notifica push.
+  avviso giallo sopra il 90% della soglia, rosso sopra la soglia. Notifica push: fatta (04/12/2026, vedi sopra).
 - **Stress test della leva (25/11/2026, in PR):** nel riquadro Margine, cursore e campo % "Se il portafoglio cambia di…" (da −70% a +50%, scenari 2022/Covid/2008):
   valore delle posizioni, patrimonio netto, leva, liquidità in eccesso e a quale calo scatta la margin call (`domain/engine/marginStress.ts`).
   Il report Flex non contiene il margine di mantenimento: si usa il 25% (standard IBKR azioni), correggibile nel campo "Mantenimento IBKR"

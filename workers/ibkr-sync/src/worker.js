@@ -1,6 +1,7 @@
 // ibkr-sync — ogni mattina scarica il report Flex di IBKR e aggiorna il portafoglio su Firebase.
 // Ogni 15 minuti controlla anche le soglie di prezzo delle watchlist e manda le notifiche push.
 // Ogni notte salva una copia di sicurezza di tutto il database in Cloudflare KV (binding BACKUPS).
+// Ogni ora nei giorni di borsa ricalcola la leva del conto IBKR e avvisa sul telefono se supera la soglia.
 // Nessun indirizzo pubblico: parte solo dal cron di Cloudflare (vedi wrangler.jsonc).
 //
 // Secret (wrangler secret put …), mai nel repository:
@@ -15,11 +16,14 @@
 import { parseFlex } from '../../../app/src/domain/ibkr/flex.ts'
 import { applyFlexOrders } from '../../../app/src/domain/ibkr/sync.ts'
 import { alertText, checkAlerts, planQuotes, WORKER_SUBREQUESTS } from '../../../app/src/domain/watchlist.ts'
+import { checkLeverage, leverageNow, openSymbols } from '../../../app/src/domain/leverageAlerts.ts'
 import { parseYahoo } from '../../../app/src/lib/prices.ts'
 import { sendPush } from '../../../app/src/lib/webpush.ts'
 
 const ALERTS_CRON = '*/15 * * * *'
 const BACKUP_CRON = '30 2 * * *'
+const LEVERAGE_CRON = '0 8-21 * * 1-5'
+const MARGIN_URL = '#/margine'
 // Indirizzo relativo: il service worker lo apre dentro l'app da cui ci si è iscritti (GitHub Pages o miogruzzolo.pages.dev).
 const WATCHLIST_URL = '#/watchlist'
 
@@ -208,6 +212,88 @@ export async function runBackup(env, now = new Date()) {
   }
 }
 
+// ── Notifiche della leva ─────────────────────────────────────────────────────
+async function quoteFull(symbol) {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (portafoglio-alerts)' },
+  })
+  if (!r.ok) return undefined
+  const q = parseYahoo(await r.json())
+  return q ? { price: q.price, previousClose: null, currency: q.currency } : undefined
+}
+
+/**
+ * Leva del conto IBKR coi prezzi di adesso e saldo dell'ultima sincronizzazione; notifica push se supera la soglia
+ * (o se la margin call è vicina). Se i titoli sono più delle richieste disponibili, i prezzi si aggiornano a turno
+ * e per gli altri vale l'ultimo prezzo scaricato (alerts_state/leverage/prices).
+ */
+export async function runLeverage(env, now = new Date()) {
+  let used = 0
+  const sa = env.EMULATOR === '1' ? null : JSON.parse(env.FIREBASE_SA)
+  const token = sa ? await accessToken(sa) : null
+  if (sa) used++
+  const db = database(env, token)
+  const base = `users/${env.UID}`
+  const [portfolio, maxRaw, settings, maintRaw, state] = await Promise.all([
+    db.get(`${base}/portfolio_state/portfolios/${env.PORTFOLIO_ID}`),
+    db.get(`${base}/settings/maxLeverage`),
+    db.get(`${base}/settings/leverageAlerts`),
+    db.get(`${base}/settings/maintMarginPct`),
+    db.get('alerts_state/leverage'),
+  ])
+  used += 5
+  const report = { leverage: null, call: null, sent: 0, notices: [], refreshed: 0, missing: 0 }
+  if (!portfolio?.marginStatus || settings?.push === false) return { ...report, skipped: settings?.push === false ? 'spento' : 'senza margine' }
+  const max = Number(maxRaw) >= 1 ? Number(maxRaw) : null
+  const callPct = Number(settings?.callPct) > 0 ? Number(settings.callPct) : 10
+
+  const fxRes = await fetch('https://open.er-api.com/v6/latest/EUR').then(r => r.json()).catch(() => null)
+  used++
+  const latestFx = fxRes?.result === 'success' ? fxRes.rates : {}
+
+  // Prezzi: i più vecchi prima, finché restano richieste (riserva per notifiche e salvataggio).
+  const cache = state?.prices ?? {}
+  const symbols = openSymbols(portfolio)
+  const RESERVE = 8
+  const budget = Math.max(0, WORKER_SUBREQUESTS - used - RESERVE)
+  const order = [...symbols].sort((a, b) => (cache[keyOf(a)]?.at ?? '').localeCompare(cache[keyOf(b)]?.at ?? ''))
+  for (const sym of order.slice(0, budget)) {
+    const q = await quoteFull(sym).catch(() => undefined)
+    used++
+    if (q) {
+      cache[keyOf(sym)] = { symbol: sym, ...q, at: now.toISOString() }
+      report.refreshed++
+    }
+  }
+  const quotes = Object.fromEntries(Object.values(cache).filter(q => q?.symbol && symbols.includes(q.symbol)).map(q => [q.symbol, q]))
+  const lev = leverageNow({ portfolio, quotes, latestFx, maintPct: Number(maintRaw) > 0 ? Number(maintRaw) : null, year: now.getUTCFullYear() })
+  if (!lev) return { ...report, skipped: 'leva non calcolabile' }
+  report.leverage = lev.leverage
+  report.call = lev.callChangePct
+  report.missing = lev.missingPrices
+
+  const { notices, fired } = checkLeverage(lev, max, { push: true, callPct }, state?.fired)
+  report.notices = notices.map(n => n.kind)
+  if (notices.length) {
+    const vapid = { publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE, subject: 'https://miogruzzolo.pages.dev/' }
+    const subs = Object.entries((await db.get(`${base}/settings/push`)) ?? {})
+    used++
+    for (const n of notices) {
+      for (const [sid, sub] of subs) {
+        if (!sub?.endpoint || !vapid.privateKey || used >= WORKER_SUBREQUESTS - 1) continue
+        const status = await sendPush(sub, { title: n.title, body: n.body, tag: `leva-${n.kind}`, url: MARGIN_URL }, vapid).catch(() => 0)
+        used++
+        if (status >= 200 && status < 300) report.sent++
+      }
+    }
+  }
+  if (env.DRY_RUN !== '1') await db.put('alerts_state/leverage', { prices: cache, fired, lastRun: now.toISOString(), leverage: lev.leverage })
+  return { ...report, used: used + 1 }
+}
+
+// I nomi delle chiavi di Firebase non ammettono . $ # [ ] /
+const keyOf = sym => sym.replace(/[.$#[\]/]/g, '_')
+
 // ── Avvisi di prezzo ─────────────────────────────────────────────────────────
 async function quote(symbol) {
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`, {
@@ -292,6 +378,10 @@ export async function runAlerts(env) {
 
 export default {
   async scheduled(event, env, ctx) {
+    if (event.cron === LEVERAGE_CRON) {
+      ctx.waitUntil(runLeverage(env).then(r => console.log(JSON.stringify(r))).catch(e => console.error('Controllo leva fallito:', e.message)))
+      return
+    }
     if (event.cron === BACKUP_CRON) {
       ctx.waitUntil(runBackup(env).then(r => console.log(JSON.stringify(r))).catch(e => console.error('Backup fallito:', e.message)))
       return
