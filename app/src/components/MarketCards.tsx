@@ -293,7 +293,13 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const colorOf = (key: ToggleKey) => (key === 'gspc' ? 'var(--series-2)' : key === 'ndx' ? 'var(--series-3)' : key === 'margin' ? 'var(--neg)' : 'var(--muted)')
   const showDebt = hasMargin && prefs.show.margin
   // Il prestito è una fascia sopra il patrimonio netto: blu + rosso = valore dei titoli, senza altre linee.
-  const bands: Band[] = view === 'value' && showDebt ? [{ key: 'b', name: 'Prestito IBKR', color: 'var(--neg)', upper: data.value.points, lower: data.net.points }] : []
+  // Nel mirino il prestito si legge in % dei soldi tuoi (scelta di Andrea, 04/12/2026): 27% = per ogni 100 € tuoi, 27 € presi a prestito.
+  const ownByDate = useMemo(() => new Map(data.own.points.map(p => [p.date, p.v])), [data.own])
+  const debtPct = useCallback((debt: number, date: string) => {
+    const own = ownByDate.get(date)
+    return own && own > 0 ? `${pct(debt / own * 100).replace(/^\+/, '')}` : eur(debt)
+  }, [ownByDate])
+  const bands: Band[] = view === 'value' && showDebt ? [{ key: 'b', name: 'Prestito IBKR (in % dei soldi tuoi)', color: 'var(--neg)', upper: data.value.points, lower: data.net.points, formatDiff: debtPct }] : []
   const series: LineSeries[] =
     view === 'value'
       ? hasMargin

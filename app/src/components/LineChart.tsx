@@ -22,6 +22,8 @@ export interface Band {
   color: string
   upper: { date: string; v: number }[]
   lower: { date: string; v: number }[]
+  /** Come scrivere la differenza nel mirino (di base in euro col formato del grafico). */
+  formatDiff?: (diff: number, date: string) => string
 }
 
 interface Props {
@@ -284,7 +286,7 @@ export function LineChart({ series, format, tickFormat = format, height = 220, z
           const u = hd ? valueAt(b.upper, hd) : undefined
           const l = hd ? valueAt(b.lower, hd) : undefined
           return (
-            <li key={b.key}><span className="key-band" style={{ color: b.color }} />{u !== undefined && l !== undefined && <b>{format(u - l)}</b>}{b.name}</li>
+            <li key={b.key}><span className="key-band" style={{ color: b.color }} />{u !== undefined && l !== undefined && <b>{b.formatDiff ? b.formatDiff(u - l, hd!) : format(u - l)}</b>}{b.name}</li>
           )
         })}
       </ul>
