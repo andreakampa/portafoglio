@@ -1,7 +1,8 @@
 // Informativa privacy per chi viene invitato (piano di cifratura, passo 6). Testo semplice, da aggiornare se cambia
-// qualcosa su dove stanno i dati (Firebase, Cloudflare) o su chi può leggerli.
+// qualcosa su dove stanno i dati (Firebase, Cloudflare) o su chi può leggerli. La stessa informativa, pubblica, è in
+// app/public/privacy.html (indirizzo richiesto da Google per la copia su Drive): se cambi qui, cambia anche lì.
 
-export const PRIVACY_UPDATED = '26 novembre 2026'
+export const PRIVACY_UPDATED = '5 dicembre 2026'
 
 export function PrivacyText() {
   return (
@@ -41,7 +42,7 @@ export function PrivacyText() {
         <li><b>Google Firebase</b>, server in Belgio (Unione Europea): account e dati (questi ultimi cifrati).</li>
         <li>
           <b>Cloudflare</b>: ospita le pagine del sito; passano di qui le richieste dei prezzi dei titoli (vede quali titoli, non quanti ne hai) e il
-          controllo delle soglie per le notifiche. Qui sta anche la copia di sicurezza notturna del database, con i tuoi dati ancora cifrati.
+          controllo delle soglie per le notifiche. Le copie di sicurezza (su Cloudflare e su Google Drive) contengono solo i dati di Andrea: i tuoi no.
         </li>
         <li>
           <b>Assistente AI</b>: solo se lo usi tu, con una chiave Gemini tua. Quello che scegli di mandare va a Google Gemini, senza passare da Andrea.
@@ -51,13 +52,12 @@ export function PrivacyText() {
       <h3>Per quanto tempo</h3>
       <ul>
         <li>Finché sei iscritto. Puoi cancellare tutto quando vuoi da Impostazioni → <b>Elimina il mio account</b>: si cancella subito.</li>
-        <li>Le copie di sicurezza notturne si tengono 30 giorni: dopo una cancellazione i tuoi dati (cifrati) spariscono anche da lì entro 30 giorni.</li>
         <li>
           Se Andrea sospende il tuo accesso, vedi un avviso a ogni accesso, puoi solo consultare i dati e hai <b>30 giorni</b> per scaricarli;
           poi vengono cancellati.
         </li>
         <li>Se il sito chiude, l'avviso arriva via email e nell'app almeno <b>60 giorni</b> prima; poi tutti i dati vengono cancellati.</li>
-        <li>Le copie di sicurezza del database contengono i tuoi dati solo cifrati.</li>
+        <li>Le copie di sicurezza del database non contengono i tuoi dati: quando li cancelli, spariscono davvero.</li>
       </ul>
 
       <h3>I tuoi diritti</h3>

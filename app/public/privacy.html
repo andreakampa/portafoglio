@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gruzzolo · Informativa privacy</title>
+  <link rel="icon" href="favicon.svg" />
+  <link rel="stylesheet" href="privacy.css" />
+</head>
+<body>
+  <!-- Stessa informativa dell'app (src/components/PrivacyText.tsx): se cambi qui, cambia anche lì. -->
+  <h1>Gruzzolo · Informativa privacy</h1>
+  <p class="muted">Aggiornata il 5 dicembre 2026.</p>
+
+  <h2>Chi gestisce il sito</h2>
+  <p>Gruzzolo è un sito personale di Andrea, aperto gratis solo a chi riceve un suo invito. Non è un servizio commerciale,
+    non c'è pubblicità e i dati non vengono venduti né usati per altro. Per qualsiasi domanda o richiesta scrivi direttamente ad Andrea.</p>
+
+  <h2>Quali dati e chi può leggerli</h2>
+  <ul>
+    <li><b>Portafogli, movimenti, prezzi di carico, fiscale, note, piani PAC e impostazioni</b>: vengono <b>cifrati sul tuo dispositivo</b> prima
+      di partire. Sul server arrivano illeggibili e si aprono solo con la tua chiave, che nasce dalla tua password. Né Andrea né Google possono leggerli.</li>
+    <li><b>Email</b> e <b>data di iscrizione</b>: servono per l'accesso e per avvisarti (sospensione, chiusura del sito). Andrea le vede.</li>
+    <li><b>Password</b>: la gestisce Google (Firebase Authentication). Nessuno la può leggere, nemmeno Andrea.</li>
+    <li><b>Watchlist e soglie degli avvisi</b> e l'iscrizione alle notifiche del dispositivo: restano leggibili, perché un programma sul server
+      deve controllarle ogni 15 minuti per mandarti le notifiche anche ad app chiusa. Non contengono quantità né importi.</li>
+    <li><b>Dati tecnici</b>: come ogni sito, i fornitori qui sotto possono registrare indirizzo IP e orari delle richieste per sicurezza e funzionamento.</li>
+  </ul>
+
+  <h2>Dove stanno</h2>
+  <ul>
+    <li><b>Google Firebase</b>, server in Belgio (Unione Europea): account e dati (questi ultimi cifrati).</li>
+    <li><b>Cloudflare</b>: ospita le pagine del sito; passano di qui le richieste dei prezzi dei titoli (vede quali titoli, non quanti ne hai) e il
+      controllo delle soglie per le notifiche.</li>
+    <li><b>Copie di sicurezza</b> (su Cloudflare e, una volta al mese e cifrate, sul Google Drive di Andrea): contengono <b>solo i dati di Andrea</b>, non quelli degli invitati.</li>
+    <li><b>Assistente AI</b>: solo se lo usi tu, con una chiave Gemini tua. Quello che scegli di mandare va a Google Gemini, senza passare da Andrea.</li>
+  </ul>
+
+  <h2>Per quanto tempo</h2>
+  <ul>
+    <li>Finché sei iscritto. Puoi cancellare tutto quando vuoi da Impostazioni → <b>Elimina il mio account</b>: si cancella subito.</li>
+    <li>Se Andrea sospende il tuo accesso, vedi un avviso a ogni accesso, puoi solo consultare i dati e hai <b>30 giorni</b> per scaricarli; poi vengono cancellati.</li>
+    <li>Se il sito chiude, l'avviso arriva via email e nell'app almeno <b>60 giorni</b> prima; poi tutti i dati vengono cancellati.</li>
+    <li>Le copie di sicurezza non contengono i tuoi dati: quando li cancelli, spariscono davvero.</li>
+  </ul>
+
+  <h2>I tuoi diritti</h2>
+  <ul>
+    <li><b>Copia dei dati</b>: Impostazioni → Scarica i miei dati (file completo e leggibile).</li>
+    <li><b>Correzione</b>: modifichi tutto direttamente nell'app.</li>
+    <li><b>Cancellazione</b>: Impostazioni → Elimina il mio account.</li>
+    <li>Per tutto il resto scrivi ad Andrea. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</li>
+  </ul>
+
+  <h2>Accesso a Google Drive</h2>
+  <p>Solo Andrea, come amministratore, autorizza Gruzzolo a scrivere nel proprio Google Drive, con il permesso minimo «drive.file»:
+    l'app crea e vede soltanto la cartella «Gruzzolo - copie di sicurezza» e i file che carica lei, mai il resto del Drive.
+    Serve unicamente a conservare una copia mensile cifrata dei dati di Andrea. Gli invitati non danno alcun accesso al loro Google Drive.</p>
+
+  <p><a href="./">Torna a Gruzzolo</a></p>
+</body>
+</html>
