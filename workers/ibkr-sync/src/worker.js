@@ -187,11 +187,32 @@ export function backupKeys(now = new Date()) {
   return keys
 }
 
+const SETTINGS_URL = '#/impostazioni'
+
+/** Notifica push agli amministratori (best effort: un errore qui non cambia l'esito della copia). */
+async function notifyAdmins(env, db, uids, title, body) {
+  const vapid = { publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE, subject: 'https://miogruzzolo.pages.dev/' }
+  if (!vapid.privateKey) return 0
+  let sent = 0
+  for (const uid of uids) {
+    const subs = Object.values((await db.get(`users/${uid}/settings/push`).catch(() => null)) ?? {})
+    for (const sub of subs) {
+      if (!sub?.endpoint) continue
+      const status = await sendPush(sub, { title, body, tag: 'copia-sicurezza', url: SETTINGS_URL }, vapid).catch(() => 0)
+      if (status >= 200 && status < 300) sent++
+    }
+  }
+  return sent
+}
+
+const adminUids = admins => Object.keys(admins ?? {}).filter(uid => admins[uid] === true && /^[A-Za-z0-9_-]{1,128}$/.test(uid))
+
 export async function runBackup(env, now = new Date()) {
   const sa = env.EMULATOR === '1' ? null : JSON.parse(env.FIREBASE_SA)
   const token = sa ? await accessToken(sa) : null
   const db = database(env, token)
   const keys = backupKeys(now)
+  let uids = []
   try {
     if (!env.BACKUPS) throw new Error('Manca il binding BACKUPS (KV) in wrangler.jsonc')
     const base = env.DB_URL.replace(/\/+$/, '')
@@ -203,7 +224,7 @@ export async function runBackup(env, now = new Date()) {
       return (await r.text()).trim()
     }
     const admins = JSON.parse(await raw('admins')) ?? {}
-    const uids = Object.keys(admins).filter(uid => admins[uid] === true && /^[A-Za-z0-9_-]{1,128}$/.test(uid))
+    uids = adminUids(admins)
     if (!uids.length) throw new Error('Nessun amministratore nel database: copia non fatta')
     const users = []
     for (const uid of uids) {
@@ -217,7 +238,7 @@ export async function runBackup(env, now = new Date()) {
     for (const { key, ttl } of keys) {
       await env.BACKUPS.put(key, body, { expirationTtl: ttl, metadata: { at: now.toISOString(), bytes: body.byteLength } })
     }
-    const state = { ok: true, at: now.toISOString(), keys: keys.map(k => k.key), bytes: body.byteLength }
+    const state = { ok: true, at: now.toISOString(), keys: keys.map(k => k.key), bytes: body.byteLength, error: null }
     // Il primo del mese anche la copia cifrata su Google Drive (se è stata autorizzata). Un errore qui non annulla la copia in KV.
     if (keys.length > 1 && env.GDRIVE_REFRESH_TOKEN && env.BACKUP_KEY) {
       try {
@@ -225,13 +246,17 @@ export async function runBackup(env, now = new Date()) {
         state.drive = { ok: true, at: now.toISOString(), name: up.name, bytes: up.bytes }
       } catch (e) {
         state.drive = { ok: false, at: now.toISOString(), error: String(e.message).slice(0, 300) }
+        await notifyAdmins(env, db, uids, 'Copia su Google Drive non riuscita', 'La copia mensile cifrata non è arrivata su Drive. Dettagli in Impostazioni → Copia di sicurezza.').catch(() => 0)
       }
     }
-    await db.put('backup_state', state)
+    // PATCH: l'esito dell'ultima copia su Drive (solo il primo del mese) resta visibile anche nei giorni dopo.
+    await db.patch('backup_state', state)
     return state
   } catch (e) {
-    const state = { ok: false, at: now.toISOString(), error: String(e.message).slice(0, 300) }
-    await db.put('backup_state', state).catch(() => {})
+    const state = { ok: false, at: now.toISOString(), error: String(e.message).slice(0, 300), keys: null, bytes: null }
+    await db.patch('backup_state', state).catch(() => {})
+    if (!uids.length) uids = adminUids(await db.get('admins').catch(() => null))
+    await notifyAdmins(env, db, uids, 'Copia di sicurezza non riuscita', `La copia notturna non è riuscita: ${state.error}`.slice(0, 180)).catch(() => 0)
     throw e
   }
 }
