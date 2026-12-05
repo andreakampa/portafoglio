@@ -52,7 +52,7 @@ describe('copia cifrata su Drive', () => {
     globalThis.fetch = async (url, init = {}) => {
       const u = String(url)
       if (u.startsWith('http://db.test/')) {
-        if ((init.method ?? 'GET') === 'PUT') { puts.push(JSON.parse(init.body)); return new Response('{}') }
+        if (['PUT', 'PATCH'].includes(init.method ?? 'GET')) { puts.push(JSON.parse(init.body)); return new Response('{}') }
         if (u.includes('/admins.json')) return Response.json({ u1: true })
         if (u.includes('/users/u1.json')) return Response.json({ x: 1 })
         return new Response('null')

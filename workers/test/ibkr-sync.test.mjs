@@ -101,7 +101,7 @@ describe('ibkr-sync: copia di sicurezza notturna', () => {
       members: { amico: { email: 'amico@example.com' } },
     }
     globalThis.fetch = async (url, init = {}) => {
-      if ((init.method ?? 'GET') === 'PUT') { puts.push({ url: String(url), body: JSON.parse(init.body) }); return new Response('{}') }
+      if (['PUT', 'PATCH'].includes(init.method ?? 'GET')) { puts.push({ url: String(url), body: JSON.parse(init.body) }); return new Response('{}') }
       const path = String(url).replace('http://db.test/', '').replace(/\.json$/, '')
       reads.push(path)
       return new Response(JSON.stringify(db[path] ?? null))
@@ -123,13 +123,43 @@ describe('ibkr-sync: copia di sicurezza notturna', () => {
   it('senza amministratori non salva nulla', async () => {
     const puts = []
     globalThis.fetch = async (url, init = {}) => {
-      if ((init.method ?? 'GET') === 'PUT') { puts.push(JSON.parse(init.body)); return new Response('{}') }
+      if (['PUT', 'PATCH'].includes(init.method ?? 'GET')) { puts.push(JSON.parse(init.body)); return new Response('{}') }
       return new Response('null')
     }
     const kv = fakeKv()
     await assert.rejects(runBackup({ ...env, BACKUPS: kv }), /Nessun amministratore/)
     assert.equal(kv.store.size, 0)
     assert.equal(puts[0].ok, false)
+  })
+
+  it('scrive l\'esito con PATCH, così l\'ultimo esito della copia su Drive resta', async () => {
+    const writes = []
+    globalThis.fetch = async (url, init = {}) => {
+      const m = init.method ?? 'GET'
+      if (m !== 'GET') { writes.push({ m, url: String(url), body: JSON.parse(init.body) }); return new Response('{}') }
+      if (String(url).endsWith('/admins.json')) return Response.json({ u1: true })
+      if (String(url).endsWith('/users/u1.json')) return Response.json({ x: 1 })
+      return new Response('null')
+    }
+    await runBackup({ ...env, BACKUPS: fakeKv() }, new Date('2026-12-05T02:30:00Z'))
+    assert.equal(writes[0].m, 'PATCH')
+    assert.equal(writes[0].url, 'http://db.test/backup_state.json')
+    assert.ok(!('drive' in writes[0].body), 'nei giorni normali non tocca l\'esito di Drive')
+    assert.equal(writes[0].body.error, null)
+  })
+
+  it('se la copia non riesce prova ad avvisare gli amministratori sul telefono', async () => {
+    const reads = []
+    globalThis.fetch = async (url, init = {}) => {
+      if ((init.method ?? 'GET') !== 'GET') return new Response('{}')
+      const u = String(url)
+      reads.push(u.replace('http://db.test/', ''))
+      if (u.endsWith('/admins.json')) return Response.json({ u1: true })
+      if (u.endsWith('/users/u1.json')) return new Response('errore', { status: 500 })
+      return new Response('null')
+    }
+    await assert.rejects(runBackup({ ...env, VAPID_PRIVATE: 'x', BACKUPS: fakeKv() }), /HTTP 500/)
+    assert.ok(reads.includes('users/u1/settings/push.json'), 'cerca i dispositivi iscritti alle notifiche')
   })
 
   it('il primo del mese tiene anche la copia mensile', () => {
@@ -142,7 +172,7 @@ describe('ibkr-sync: copia di sicurezza notturna', () => {
   it('se il database non risponde non salva nulla e registra l\'errore', async () => {
     const puts = []
     globalThis.fetch = async (url, init = {}) => {
-      if ((init.method ?? 'GET') === 'PUT') { puts.push(JSON.parse(init.body)); return new Response('{}') }
+      if (['PUT', 'PATCH'].includes(init.method ?? 'GET')) { puts.push(JSON.parse(init.body)); return new Response('{}') }
       return new Response('errore', { status: 503 })
     }
     const kv = fakeKv()
