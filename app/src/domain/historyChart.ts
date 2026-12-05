@@ -11,6 +11,8 @@ export const TOGGLES = [
   { key: 'invested', symbol: null, label: 'Capitale investito', view: 'value' },
   /** Solo per i conti con margine: fascia rossa del prestito IBKR sopra il patrimonio netto (la chiave resta "margin" per le scelte già salvate). */
   { key: 'margin', symbol: null, label: 'Prestito IBKR', view: 'value' },
+  /** Vista Performance: rendimento con dividendi netti e interessi; gli indici passano alla versione con dividendi (05/12/2026). */
+  { key: 'income', symbol: null, label: 'Dividendi e interessi', view: 'perf' },
 ] as const
 
 export type ToggleKey = (typeof TOGGLES)[number]['key']
@@ -20,8 +22,8 @@ export interface HistoryChartPrefs {
   show: Record<ToggleKey, boolean>
 }
 
-/** Prima di qualsiasi scelta: vista Valore, indici e capitale accesi; la fascia del prestito spenta. */
-export const DEFAULT_PREFS: HistoryChartPrefs = { view: 'value', show: { gspc: true, ndx: true, invested: true, margin: false } }
+/** Prima di qualsiasi scelta: vista Valore, indici e capitale accesi; fascia del prestito e dividendi e interessi spenti. */
+export const DEFAULT_PREFS: HistoryChartPrefs = { view: 'value', show: { gspc: true, ndx: true, invested: true, margin: false, income: false } }
 
 /** Legge ciò che è salvato, ignorando valori sconosciuti o rovinati; quello che manca prende il valore di base. */
 export function reconcileChartPrefs(saved: unknown): HistoryChartPrefs {

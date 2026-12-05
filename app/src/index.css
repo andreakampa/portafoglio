@@ -338,6 +338,9 @@ textarea {
 .chart-end { font-size: 12px; fill: var(--text); font-variant-numeric: tabular-nums; }
 .chart-breakdown { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgb(127 127 127 / 8%)); color: var(--muted); line-height: 1.6; }
 .chart-breakdown b { color: inherit; }
+.chart-income { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 16px; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2, rgb(127 127 127 / 8%)); }
+.chart-income > div { display: flex; flex-direction: column; gap: 2px; }
+.chart-income b { font-size: 1.05rem; }
 /* Sottrazione con i colori del grafico, smorzati: titoli neutri, prestito rosso tenue, netto blu della linea. */
 .chart-breakdown .bd-gross { color: var(--text); }
 .chart-breakdown .bd-debt { color: color-mix(in srgb, var(--neg) 75%, var(--muted)); }

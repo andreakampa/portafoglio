@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Link } from 'react-router'
 import { BENCHMARKS, useHistory } from '../data/useHistory'
 import { indexReturn, rebase } from '../domain/engine/history'
+import { incomeByDate } from '../domain/engine/income'
+import type { CashflowLike } from '../domain/engine/dividends'
+import type { FxLookup } from '../domain/engine/types'
+import { useDividends } from '../data/useDividends'
 import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, VIX_ALERT, VIX_BANDS, VIX_EXTREME, dayChange, formatTilePrice, futureStale, openingSentiment, usMarketPhase, vixStatus, type MarketTile, type UsPhase } from '../domain/market'
 import type { RawPortfolio } from '../domain/engine/portfolio'
 import { loadQuotes, type Quote } from '../lib/prices'
@@ -15,6 +19,11 @@ import { localToday } from '../lib/today'
 const ALL_TILES = [...INDEX_TILES, ...FX_CRYPTO_TILES, ...FUTURES_TILES]
 const TODAY = localToday()
 const eur0 = (v: number) => `${Math.round(v).toLocaleString('it-IT')} €`
+
+const toneOf = (v: number | undefined) => (v === undefined || Math.abs(v) < 0.005 ? '' : v > 0 ? 'pos' : 'neg')
+const signedEur = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v)).toLocaleString('it-IT')} €`
+/** "+0,90% · +640 €": la % c'è solo se si può calcolare. */
+const withPct = (p: number | undefined, v: number) => (p === undefined ? signedEur(v) : `${pct(p)} · ${signedEur(v)}`)
 
 const n2 = (v: number) => v.toLocaleString('it-IT', { maximumFractionDigits: 2, minimumFractionDigits: 2 })
 
@@ -234,15 +243,24 @@ function rangeStart(r: Range, today: string, first: string): string {
  * Valore (euro, con capitale investito) e Performance (% time-weighted, con S&P 500 e Nasdaq 100 a scelta).
  * Nei conti con margine la vista Valore toglie il prestito: patrimonio netto e soldi tuoi; la fascia del prestito è a scelta.
  * Vista e linee accese restano salvate su Firebase (`settings/historyChart`).
+ * Pulsante "Dividendi e interessi" (vista Performance): rendimento con dividendi netti e interessi, indici con dividendi reinvestiti.
  */
-export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
-  const h = useHistory(portfolio)
+export function HistoryCard({ portfolio, fx }: { portfolio: RawPortfolio; fx: FxLookup }) {
+  // Dividendi netti (veri da IBKR o stimati come nella scheda Dividendi) e interessi dai movimenti di cassa, per giorno.
+  const divs = useDividends(portfolio, fx)
+  const income = useMemo(
+    () => (divs.status === 'ready' ? incomeByDate(divs.rows, (portfolio as { cashflows?: CashflowLike[] }).cashflows, fx) : undefined),
+    [divs.status, divs.rows, portfolio, fx],
+  )
+  const h = useHistory(portfolio, income)
   const [prefs, savePrefs] = useHistoryChartPrefs()
   const [range, setRange] = useState<Range>('ytd')
   const today = TODAY
   const points = useMemo(() => h.history?.points ?? [], [h.history])
   const from = points.length ? rangeStart(range, today, points[0]!.date) : today
   const view = prefs.view
+  // Rendimento con dividendi e interessi: solo nella vista Performance, se il pulsante è acceso.
+  const withIncome = view === 'perf' && !!prefs.show.income
   // Schermo intero: il grafico prende tutta l'altezza rimasta sotto i comandi.
   const [full, setFull] = useState(false)
   // Pulsante "Misura": il trascinamento (anche col dito) misura un tratto invece di ingrandirlo.
@@ -270,10 +288,15 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
 
   const data = useMemo(() => {
     const inRange = points.filter(p => p.date >= from)
-    const ret = rebase(points, from)
+    const ret = rebase(points, from, withIncome ? 'totalPct' : 'twrPct')
+    const pricesOnly = withIncome ? rebase(points, from) : ret
+    // Con dividendi e interessi gli indici passano alla versione total return, così il confronto resta alla pari.
     const bench = Object.fromEntries(
-      BENCHMARKS.map(b => [b.symbol, indexReturn(h.benchmarks[b.symbol] ?? {}, from, today, h.eurUsd).map(p => ({ date: p.date, v: p.pct }))]),
+      BENCHMARKS.map(b => [b.symbol, indexReturn(h.benchmarks[withIncome ? b.totalReturn : b.symbol] ?? {}, from, today, h.eurUsd).map(p => ({ date: p.date, v: p.pct }))]),
     )
+    const first = inRange[0]
+    const lastPt = inRange.at(-1)
+    const income = first && lastPt ? { dividends: lastPt.dividendsEur - first.dividendsEur, interest: lastPt.interestEur - first.interestEur } : { dividends: 0, interest: 0 }
     const debtOf = (d: string) => h.debt?.get(d) ?? 0
     return {
       value: { key: 'v', name: 'Valore', color: 'var(--series-1)', area: true, points: inRange.map(p => ({ date: p.date, v: p.valueEur })) },
@@ -282,15 +305,21 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
       debt: inRange.map(p => debtOf(p.date)),
       invested: { key: 'i', name: 'Capitale investito', color: 'var(--muted)', dashed: true, points: inRange.map(p => ({ date: p.date, v: p.investedEur })) },
       perf: { key: 'p', name: 'Portafoglio', color: 'var(--series-1)', points: ret.map(p => ({ date: p.date, v: p.pct })) },
+      pricesPct: pricesOnly.at(-1)?.pct,
+      income,
+      // Cumulati in €, per la misura di un tratto (differenza fra i due giorni).
+      dividends: inRange.map(p => ({ date: p.date, v: p.dividendsEur })),
+      interest: inRange.map(p => ({ date: p.date, v: p.interestEur })),
       bench,
     }
-  }, [points, from, today, h.benchmarks, h.eurUsd, h.debt])
+  }, [points, from, today, h.benchmarks, h.eurUsd, h.debt, withIncome])
 
   // Conto con margine: c'è stato un debito in qualche giorno dello storico (non solo nel periodo scelto).
   const hasMargin = !!h.debt && [...h.debt.values()].some(v => v > 0)
   const toggles = TOGGLES.filter(t => t.view === view && (t.key !== 'margin' || hasMargin))
+  const indexToggles = TOGGLES.filter(t => t.symbol)
   const labelOf = (key: ToggleKey, label: string) => (hasMargin && key === 'invested' ? 'Soldi tuoi' : label)
-  const colorOf = (key: ToggleKey) => (key === 'gspc' ? 'var(--series-2)' : key === 'ndx' ? 'var(--series-3)' : key === 'margin' ? 'var(--neg)' : 'var(--muted)')
+  const colorOf = (key: ToggleKey) => (key === 'gspc' ? 'var(--series-2)' : key === 'ndx' ? 'var(--series-3)' : key === 'margin' ? 'var(--neg)' : key === 'income' ? 'var(--pos)' : 'var(--muted)')
   const showDebt = hasMargin && prefs.show.margin
   // Il prestito è una fascia sopra il patrimonio netto: blu + rosso = valore dei titoli, senza altre linee.
   // A destra del grafico il prestito in % dei soldi tuoi (scelta di Andrea, 04/12/2026): 27% = per ogni 100 € tuoi, 27 € presi a prestito.
@@ -304,16 +333,26 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
         : [data.value, ...(prefs.show.invested ? [data.invested] : [])]
       : [
           data.perf,
-          ...TOGGLES.filter(t => t.view === 'perf' && prefs.show[t.key]).map(t => ({
-            key: t.key, name: `${t.label} (in €)`, color: colorOf(t.key), points: data.bench[t.symbol!] ?? [],
+          ...indexToggles.filter(t => t.view === 'perf' && prefs.show[t.key]).map(t => ({
+            key: t.key, name: `${t.label}${withIncome ? ' con dividendi' : ''} (in €)`, color: colorOf(t.key), points: data.bench[t.symbol!] ?? [],
           })),
         ]
 
   // Misura di un tratto, uguale nelle due viste: € della linea blu, versamenti (capitale o soldi tuoi) e % al netto dei versamenti
   // (rendimento time-weighted della vista Performance), come deciso da Andrea il 30/11/2026.
   const measure = useCallback(
-    (a: string, b: string) => periodChange({ value: (hasMargin ? data.net : data.value).points, base: (hasMargin ? data.own : data.invested).points, perf: data.perf.points }, a, b),
-    [data, hasMargin],
+    (a: string, b: string) =>
+      periodChange(
+        {
+          value: (hasMargin ? data.net : data.value).points,
+          base: (hasMargin ? data.own : data.invested).points,
+          perf: data.perf.points,
+          ...(withIncome ? { dividends: data.dividends, interest: data.interest } : {}),
+        },
+        a,
+        b,
+      ),
+    [data, hasMargin, withIncome],
   )
 
   const lastValue = data.value.points.at(-1)?.v
@@ -322,7 +361,11 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
   const lastDebt = data.debt.at(-1) ?? 0
   const lastNet = data.net.points.at(-1)?.v
   const lastPerf = data.perf.points.at(-1)?.v
-  const benchLast = TOGGLES.filter(t => t.symbol).map(t => ({ name: `${t.label} (in €)`, v: data.bench[t.symbol!]?.at(-1)?.v }))
+  const benchLast = indexToggles.map(t => ({ name: `${t.label}${withIncome ? ' con dividendi' : ''} (in €)`, v: data.bench[t.symbol!]?.at(-1)?.v }))
+  // Scomposizione del rendimento: la differenza fra totale e soli prezzi divisa fra dividendi e interessi in proporzione agli euro.
+  const incomeSum = data.income.dividends + data.income.interest
+  const extraPct = lastPerf !== undefined && data.pricesPct !== undefined ? lastPerf - data.pricesPct : undefined
+  const shareOf = (v: number) => (extraPct !== undefined && Math.abs(incomeSum) >= 1 ? (extraPct * v) / incomeSum : undefined)
 
   return (
     <div className={`card${full ? ' chart-full' : ''}`} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? 'Andamento a schermo intero' : undefined}>
@@ -399,14 +442,24 @@ export function HistoryCard({ portfolio }: { portfolio: RawPortfolio }) {
               <LineChart series={series} height={full ? fullH : undefined} measure={measure} measureFormat={v => eur(v)} measureMode={measureMode} format={v => pct(v)} tickFormat={v => `${Math.round(v)}%`} zero label="Performance percentuale del portafoglio a confronto con gli indici scelti" />
             )}
           </div>
+          {withIncome && lastPerf !== undefined && (
+            <div className="chart-income small" aria-label="Da dove arriva il rendimento">
+              <div><span className="muted">Prezzi</span><b className={toneOf(data.pricesPct)}>{data.pricesPct === undefined ? '—' : pct(data.pricesPct)}</b></div>
+              <div><span className="muted">Dividendi netti</span><b className={toneOf(data.income.dividends)}>{withPct(shareOf(data.income.dividends), data.income.dividends)}</b></div>
+              <div><span className="muted">Interessi{hasMargin ? ' (prestito e SYEP)' : ''}</span><b className={toneOf(data.income.interest)}>{withPct(shareOf(data.income.interest), data.income.interest)}</b></div>
+              <div><span className="muted">Totale nel periodo</span><b className={toneOf(lastPerf)}>{pct(lastPerf)}</b></div>
+            </div>
+          )}
           {!full && <>
           <p className="muted small">
             {view === 'value' && hasMargin
               ? `Blu, patrimonio netto: quello che ti resterebbe vendendo tutto e restituendo il prestito a IBKR. Grigia, soldi tuoi: quanto hai messo di tasca tua. Se la blu sta sotto la grigia sei in perdita.${showDebt ? ' Fascia rossa: il prestito IBKR giorno per giorno; blu più rosso è il valore dei titoli.' : ''} `
               : view === 'value'
               ? 'Valore: quanto vale il portafoglio ogni giorno (sale anche quando aggiungi soldi). '
+              : withIncome
+              ? `Performance con dividendi netti e interessi${divs.source === 'stima' ? ' (dividendi stimati come nella scheda Dividendi)' : ''}: acquisti, vendite e trasferimenti non contano come guadagni. Indici con dividendi reinvestiti, convertiti in euro. `
               : 'Performance: rendimento "time-weighted", acquisti, vendite e trasferimenti non contano come guadagni. Indici convertiti in euro. '}
-            Prezzi e cambi di mercato (Yahoo), non quelli fiscali. Non include dividendi e interessi. Vista e linee scelte restano salvate.
+            Prezzi e cambi di mercato (Yahoo), non quelli fiscali.{withIncome ? '' : ' Non include dividendi e interessi (pulsante nella vista Performance).'} Vista e linee scelte restano salvate.
             {h.history.missing.length > 0 && ` Senza quotazioni storiche (valutati al prezzo dei movimenti): ${h.history.missing.join(', ')}.`}
           </p>
           <details>

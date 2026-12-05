@@ -21,6 +21,8 @@ export interface PeriodChange {
   twrPct: number | null
   /** Giorni di calendario fra inizio e fine. */
   days: number
+  /** Dividendi netti e interessi del tratto (solo con «Dividendi e interessi» acceso): già compresi in gain. */
+  income?: { dividends: number; interest: number }
 }
 
 /** Valore nel giorno indicato o nell'ultimo prima; se il giorno è prima di tutti, il primo disponibile. Punti in ordine di data. */
@@ -51,7 +53,7 @@ export const compoundBetween = (a: number, b: number) => ((1 + b / 100) / (1 + a
  * - `perf`: rendimento cumulato in % della vista Performance, per il rendimento al netto dei versamenti.
  */
 export function periodChange(
-  series: { value: DatedValue[]; base?: DatedValue[]; perf?: DatedValue[] },
+  series: { value: DatedValue[]; base?: DatedValue[]; perf?: DatedValue[]; dividends?: DatedValue[]; interest?: DatedValue[] },
   a: string,
   b: string,
 ): PeriodChange | null {
@@ -67,7 +69,13 @@ export function periodChange(
   const p0 = series.perf?.length ? valueOn(series.perf, from.date) : undefined
   const p1 = series.perf?.length ? valueOn(series.perf, to.date) : undefined
   const twrPct = p0 && p1 && 1 + p0.v / 100 > 0 ? compoundBetween(p0.v, p1.v) : null
-  return { from, to, change, simplePct, flows, gain: flows === null ? null : change - flows, twrPct, days: daysBetween(from.date, to.date) }
+  // Dividendi e interessi: differenza dei valori cumulati fra i due giorni; sono soldi incassati (o pagati) fuori dal valore dei titoli.
+  const between = (pts?: DatedValue[]) => (pts?.length ? (valueOn(pts, to.date)?.v ?? 0) - (valueOn(pts, from.date)?.v ?? 0) : null)
+  const dividends = between(series.dividends)
+  const interest = between(series.interest)
+  const income = dividends === null && interest === null ? undefined : { dividends: dividends ?? 0, interest: interest ?? 0 }
+  const gain = flows === null ? null : change - flows + (income ? income.dividends + income.interest : 0)
+  return { from, to, change, simplePct, flows, gain, twrPct, days: daysBetween(from.date, to.date), ...(income ? { income } : {}) }
 }
 
 /**

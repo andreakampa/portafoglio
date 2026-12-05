@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { buildHistory, type Closes, type History } from '../domain/engine/history.ts'
+import { buildHistory, type Closes, type History, type HistoryInput } from '../domain/engine/history.ts'
+import type { IncomeDay } from '../domain/engine/income.ts'
 import { marginDebtByDate, type MarginPortfolio } from '../domain/engine/margin.ts'
 import type { MarginDayRow } from '../domain/ibkr/sync.ts'
 import type { RawPortfolio } from '../domain/engine/portfolio.ts'
@@ -8,10 +9,10 @@ import { loadCloses } from '../lib/priceHistory.ts'
 import { mapLimit } from '../lib/proxy.ts'
 import { localToday } from '../lib/today'
 
-/** Indici di confronto (simbolo Yahoo, nome, valuta). */
+/** Indici di confronto (simbolo Yahoo, nome, valuta) e la loro versione con dividendi reinvestiti (total return). */
 export const BENCHMARKS = [
-  { symbol: '^GSPC', name: 'S&P 500', currency: 'USD' },
-  { symbol: '^NDX', name: 'Nasdaq 100', currency: 'USD' },
+  { symbol: '^GSPC', name: 'S&P 500', currency: 'USD', totalReturn: '^SP500TR' },
+  { symbol: '^NDX', name: 'Nasdaq 100', currency: 'USD', totalReturn: '^XNDX' },
 ] as const
 
 const TODAY = localToday()
@@ -34,16 +35,28 @@ function closesOf(symbol: string, range: '2y' | '5y' | '10y'): Promise<Closes> {
 export interface HistoryState {
   status: 'loading' | 'ready'
   history: History | null
-  /** Chiusure degli indici e cambio USD per 1 EUR (per riportarli in euro). */
+  /** Chiusure degli indici (anche le versioni total return) e cambio USD per 1 EUR (per riportarli in euro). */
   benchmarks: Record<string, Closes>
   eurUsd: Closes
   /** Debito sul margine in euro per ogni giorno dello storico; null se il portafoglio non ha dati sul margine. */
   debt: Map<string, number> | null
 }
 
-/** Storico del valore del portafoglio scelto e degli indici di confronto (Yahoo, via Worker). */
-export function useHistory(portfolio: RawPortfolio | undefined): HistoryState {
-  const [state, setState] = useState<{ for: RawPortfolio; value: HistoryState } | null>(null)
+interface Loaded {
+  for: RawPortfolio
+  assets: HistoryInput['assets']
+  closes: Record<string, Closes>
+  fx: Record<string, Closes>
+  benchmarks: Record<string, Closes>
+}
+
+/**
+ * Storico del valore del portafoglio scelto e degli indici di confronto (Yahoo, via Worker).
+ * `income` (facoltativo): dividendi netti e interessi per giorno, per il rendimento "con dividendi e interessi";
+ * cambiarlo ricalcola lo storico senza scaricare di nuovo i prezzi.
+ */
+export function useHistory(portfolio: RawPortfolio | undefined, income?: Record<string, IncomeDay>): HistoryState {
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
   const today = TODAY
 
   const assets = useMemo(
@@ -70,16 +83,25 @@ export function useHistory(portfolio: RawPortfolio | undefined): HistoryState {
       const fx: Record<string, Closes> = {}
       await mapLimit(currencies, 4, async c => void (fx[c] = await closesOf(`EUR${c}=X`, range)))
       const benchmarks: Record<string, Closes> = {}
-      await mapLimit([...BENCHMARKS], 2, async b => void (benchmarks[b.symbol] = await closesOf(b.symbol, range)))
-      const history = buildHistory({ assets, closes, fx, to: today })
-      const debt = marginDebtByDate(mp, history.points.map(p => p.date), fx)
-      if (alive) setState({ for: portfolio, value: { status: 'ready', history, benchmarks, eurUsd: fx.USD ?? {}, debt } })
+      const indexSymbols = BENCHMARKS.flatMap(b => [b.symbol, b.totalReturn])
+      await mapLimit(indexSymbols, 2, async s => void (benchmarks[s] = await closesOf(s, range)))
+      if (alive) setLoaded({ for: portfolio, assets, closes, fx, benchmarks })
     })()
     return () => {
       alive = false
     }
   }, [portfolio, assets, today])
 
-  if (state && state.for === portfolio) return state.value
-  return { status: 'loading', history: state?.value.history ?? null, benchmarks: state?.value.benchmarks ?? {}, eurUsd: state?.value.eurUsd ?? {}, debt: state?.value.debt ?? null }
+  // Durante il caricamento di un altro portafoglio resta visibile lo storico precedente (stato 'loading').
+  const isCurrent = !!loaded && loaded.for === portfolio
+  const incomeNow = isCurrent ? income : undefined
+  const computed = useMemo(() => {
+    if (!loaded) return null
+    const history = buildHistory({ assets: loaded.assets, closes: loaded.closes, fx: loaded.fx, to: today, ...(incomeNow ? { income: incomeNow } : {}) })
+    const debt = marginDebtByDate(loaded.for as MarginPortfolio, history.points.map(p => p.date), loaded.fx)
+    return { history, debt }
+  }, [loaded, today, incomeNow])
+
+  if (!loaded || !computed) return { status: 'loading', history: null, benchmarks: {}, eurUsd: {}, debt: null }
+  return { status: isCurrent ? 'ready' : 'loading', history: computed.history, benchmarks: loaded.benchmarks, eurUsd: loaded.fx.USD ?? {}, debt: computed.debt }
 }

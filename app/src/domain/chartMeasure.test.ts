@@ -99,3 +99,20 @@ describe('lineChange (grafici di una sola linea)', () => {
     expect(m.simplePct).toBeCloseTo(20)
   })
 })
+
+describe('periodChange con dividendi e interessi', () => {
+  it('somma dividendi e interessi del tratto al guadagno e li mostra a parte', () => {
+    const value = [{ date: '2026-01-01', v: 1000 }, { date: '2026-02-01', v: 1100 }]
+    const base = [{ date: '2026-01-01', v: 1000 }, { date: '2026-02-01', v: 1050 }]
+    const dividends = [{ date: '2026-01-01', v: 10 }, { date: '2026-02-01', v: 30 }]
+    const interest = [{ date: '2026-01-01', v: -5 }, { date: '2026-02-01', v: -15 }]
+    const m = periodChange({ value, base, dividends, interest }, '2026-01-01', '2026-02-01')!
+    expect(m.income).toEqual({ dividends: 20, interest: -10 })
+    expect(m.gain).toBe(100 - 50 + 20 - 10)
+  })
+
+  it('senza le serie non cambia nulla', () => {
+    const m = periodChange({ value: [{ date: '2026-01-01', v: 1 }, { date: '2026-01-02', v: 2 }] }, '2026-01-01', '2026-01-02')!
+    expect(m.income).toBeUndefined()
+  })
+})
