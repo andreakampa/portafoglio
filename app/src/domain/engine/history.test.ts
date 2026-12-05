@@ -40,9 +40,27 @@ describe('storico del portafoglio', () => {
     expect(h.points[1]!.twrPct).toBeCloseTo((60 / 55 - 1) * 100)
   })
 
+  it('con dividendi e interessi: contano nel rendimento totale, non in quello dei prezzi', () => {
+    const h = buildHistory({
+      assets: [{ symbol: 'X', currency: 'EUR', transactions: [{ date: '2026-01-02', type: 'buy', qty: 10, price: 10 }] }],
+      closes, fx: {}, to: '2026-01-07',
+      // Dividendo di sabato (passa al lunedì) e interessi pagati il 6.
+      income: { '2026-01-03': { dividends: 5, interest: 0 }, '2026-01-06': { dividends: 0, interest: -2 } },
+    })
+    const last = h.points.at(-1)!
+    expect(last.twrPct).toBeCloseTo(20)
+    expect(last.dividendsEur).toBe(5)
+    expect(last.interestEur).toBe(-2)
+    // 100 → 110 (+5 di dividendo il sabato) = +15%; 110 → 120 − 2 = +7,27%; poi fermo.
+    const sat = h.points.find(p => p.date === '2026-01-03')!
+    expect(sat.totalPct).toBeCloseTo(5)
+    expect(last.totalPct).toBeGreaterThan(last.twrPct)
+    expect(rebase(h.points, '2026-01-02', 'totalPct').at(-1)!.pct).toBeCloseTo(last.totalPct)
+  })
+
   it('indici in euro e rendimento ribasato all’inizio del periodo', () => {
     const r = indexReturn({ '2026-01-02': 100, '2026-01-05': 110 }, '2026-01-01', '2026-01-31', { '2026-01-02': 1, '2026-01-05': 1.1 })
     expect(r[1]!.pct).toBeCloseTo(0)
-    expect(rebase([{ date: 'a', valueEur: 0, investedEur: 0, twrPct: 10 }, { date: 'b', valueEur: 0, investedEur: 0, twrPct: 21 }], 'a').map(p => Math.round(p.pct * 100) / 100)).toEqual([0, 10])
+    expect(rebase([{ date: 'a', valueEur: 0, investedEur: 0, twrPct: 10, totalPct: 10, dividendsEur: 0, interestEur: 0 }, { date: 'b', valueEur: 0, investedEur: 0, twrPct: 21, totalPct: 21, dividendsEur: 0, interestEur: 0 }], 'a').map(p => Math.round(p.pct * 100) / 100)).toEqual([0, 10])
   })
 })

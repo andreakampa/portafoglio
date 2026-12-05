@@ -46,7 +46,7 @@ export function Overview() {
 
       <div className="overview-grid">
         <div className="overview-main">
-          {c.status === 'ready' && <HistoryCard portfolio={c.portfolio} />}
+          {c.status === 'ready' && <HistoryCard portfolio={c.portfolio} fx={c.fx} />}
           {c.status === 'ready' && <TopPositions c={c} />}
         </div>
         <div className="overview-side">

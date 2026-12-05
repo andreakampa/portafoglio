@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { dividendsFromCashflows, estimateDividends, qtyBefore, type CashflowLike, type DividendRow } from '../domain/engine/dividends.ts'
 import type { RawPortfolio } from '../domain/engine/portfolio.ts'
 import type { FxLookup } from '../domain/engine/types.ts'
@@ -42,7 +42,9 @@ export function useDividends(portfolio: RawPortfolio, fx: FxLookup): DividendsSt
     }
   }, [portfolio, hasFlows, regime])
 
-  if (hasFlows) return { status: 'ready', rows: dividendsFromCashflows(flows, regime, fx), source: 'ibkr' }
+  // Stesso elenco finché non cambiano i movimenti: chi lo usa (grafico Andamento) non ricalcola a ogni disegno.
+  const ibkrRows = useMemo(() => (hasFlows ? dividendsFromCashflows(flows, regime, fx) : null), [hasFlows, flows, regime, fx])
+  if (ibkrRows) return { status: 'ready', rows: ibkrRows, source: 'ibkr' }
   if (estimate?.for === portfolio) return { status: 'ready', rows: estimate.rows, source: 'stima' }
   return { status: 'loading', rows: [], source: 'stima' }
 }

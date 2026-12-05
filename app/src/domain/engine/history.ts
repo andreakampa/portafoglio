@@ -8,6 +8,7 @@
 // Serve per i grafici, non per il fisco: cambi di mercato (Yahoo), non della Banca d'Italia.
 
 import { num } from './fx.ts'
+import type { IncomeDay } from './income.ts'
 import type { RawAsset } from './types.ts'
 
 export type Closes = Record<string, number> // data → chiusura
@@ -20,14 +21,21 @@ export interface HistoryInput {
   fx: Record<string, Closes>
   /** Ultimo giorno (incluso), di solito oggi. */
   to: string
+  /** Dividendi netti e interessi per giorno (facoltativo): servono per il rendimento "con dividendi e interessi". */
+  income?: Record<string, IncomeDay>
 }
 
 export interface HistoryPoint {
   date: string
   valueEur: number
   investedEur: number
-  /** Rendimento cumulato dal primo giorno, in % (time-weighted). */
+  /** Rendimento cumulato dal primo giorno, in % (time-weighted), solo prezzi. */
   twrPct: number
+  /** Come twrPct, ma contando anche dividendi netti e interessi del giorno come guadagno (o perdita). */
+  totalPct: number
+  /** Dividendi netti e interessi cumulati dal primo giorno, in euro. */
+  dividendsEur: number
+  interestEur: number
 }
 
 export interface History {
@@ -46,6 +54,7 @@ export function buildHistory(input: HistoryInput): History {
   const days = new Set<string>()
   for (const s of Object.values(input.closes)) for (const d of Object.keys(s)) if (d >= first && d <= input.to) days.add(d)
   for (const { t } of txs) days.add(t.date)
+  for (const d of Object.keys(input.income ?? {})) if (d >= first && d <= input.to) days.add(d)
   const dates = [...days].sort()
 
   const qty = input.assets.map(() => 0)
@@ -65,7 +74,14 @@ export function buildHistory(input: HistoryInput): History {
   let invested = 0
   let prevValue = 0
   let growth = 1
+  let growthTotal = 1
+  let dividends = 0
+  let interest = 0
+  // Entrate di un giorno senza punto valido (prezzi o cambi mancanti) passano al primo giorno buono dopo.
+  let pending = { dividends: 0, interest: 0 }
   for (const d of dates) {
+    const inc = input.income?.[d]
+    if (inc) pending = { dividends: pending.dividends + inc.dividends, interest: pending.interest + inc.interest }
     // Prezzi e cambi del giorno (se il titolo non ha quotato si tiene l'ultima chiusura).
     input.assets.forEach((a, i) => {
       const c = input.closes[a.symbol]?.[d]
@@ -129,9 +145,16 @@ export function buildHistory(input: HistoryInput): History {
     if (!ok || !Number.isFinite(value) || !Number.isFinite(flow)) continue
     invested += flow
     // Guadagno del giorno sul valore del giorno prima (in valore assoluto: vale anche se si è short).
-    if (Math.abs(prevValue) > 1e-6) growth *= 1 + (value - flow - prevValue) / Math.abs(prevValue)
+    const cash = pending.dividends + pending.interest
+    if (Math.abs(prevValue) > 1e-6) {
+      growth *= 1 + (value - flow - prevValue) / Math.abs(prevValue)
+      growthTotal *= 1 + (value - flow - prevValue + cash) / Math.abs(prevValue)
+    }
+    dividends += pending.dividends
+    interest += pending.interest
+    pending = { dividends: 0, interest: 0 }
     prevValue = value
-    points.push({ date: d, valueEur: value, investedEur: invested, twrPct: (growth - 1) * 100 })
+    points.push({ date: d, valueEur: value, investedEur: invested, twrPct: (growth - 1) * 100, totalPct: (growthTotal - 1) * 100, dividendsEur: dividends, interestEur: interest })
   }
   return { points, missing }
 }
@@ -153,9 +176,9 @@ export function indexReturn(closes: Closes, from: string, to: string, fx?: Close
 }
 
 /** Rendimento del portafoglio ribasato al primo giorno del periodo. */
-export function rebase(points: HistoryPoint[], from: string): { date: string; pct: number }[] {
+export function rebase(points: HistoryPoint[], from: string, key: 'twrPct' | 'totalPct' = 'twrPct'): { date: string; pct: number }[] {
   const inRange = points.filter(p => p.date >= from)
   if (!inRange.length) return []
-  const base = 1 + inRange[0]!.twrPct / 100
-  return inRange.map(p => ({ date: p.date, pct: ((1 + p.twrPct / 100) / base - 1) * 100 }))
+  const base = 1 + inRange[0]![key] / 100
+  return inRange.map(p => ({ date: p.date, pct: ((1 + p[key] / 100) / base - 1) * 100 }))
 }

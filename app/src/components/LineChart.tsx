@@ -422,6 +422,11 @@ function MeasureBar({ m, format, pctMode, onClose }: { m: PeriodChange; format: 
           {pctMode !== 'simple' && m.twrPct !== null && ' · % al netto dei versamenti'}
         </span>
       )}
+      {m.income && (
+        <span className="muted">
+          di cui dividendi <b className={toneOf(m.income.dividends)}>{signed(m.income.dividends, format)}</b> · interessi <b className={toneOf(m.income.interest)}>{signed(m.income.interest, format)}</b>
+        </span>
+      )}
       {onClose && <button type="button" className="chart-measure-close" onClick={onClose} aria-label="Chiudi la misura">✕</button>}
     </div>
   )
