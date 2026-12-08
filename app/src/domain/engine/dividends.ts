@@ -56,7 +56,7 @@ export function qtyBefore(txs: RawTx[], exDate: string): number {
   return Math.max(0, q)
 }
 
-const taxFor = (regime: TaxRegime, grossEur: number, withholdingEur: number) =>
+export const taxFor = (regime: TaxRegime, grossEur: number, withholdingEur: number) =>
   regime === 'dichiarativo' ? grossEur * DIVIDEND_TAX_RATE : Math.max(0, grossEur - withholdingEur) * DIVIDEND_TAX_RATE
 
 /** Stima dei dividendi di un titolo dai dati Yahoo. Salta le date senza cambio e quelle future. */

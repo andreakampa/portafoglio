@@ -1,6 +1,10 @@
 // Tutti i dividendi del portafoglio (come il riquadro "Dividendi" della dashboard del sito vecchio):
 // filtro per anno e titolo, totali, barre per mese (o per anno), somma per titolo e lista completa.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router'
+import { DividendCalendarView } from '../components/DividendCalendar'
+import { useDividendCalendar } from '../data/useDividendCalendar'
+import { useViewPref } from '../data/viewPrefs'
 import { Kpi, PortfolioPicker } from '../components/PortfolioPicker'
 import { useComputedPortfolio } from '../data/useComputedPortfolio'
 import { useDividends } from '../data/useDividends'
@@ -22,6 +26,13 @@ type Ready = Extract<ReturnType<typeof useComputedPortfolio>, { status: 'ready' 
 
 function DividendsReady({ c }: { c: Ready }) {
   const d = useDividends(c.portfolio, c.fx)
+  const cal = useDividendCalendar(c.portfolio, c.fx, c.latestFx)
+  // Vista ricordata; il riquadro "Prossimi dividendi" della Panoramica apre il calendario.
+  const [tab, setTab] = useViewPref<'prossimi' | 'incassati'>('dividendsTab', ['prossimi', 'incassati'], 'prossimi')
+  const asked = (useLocation().state as { vista?: string } | null)?.vista
+  useEffect(() => {
+    if (asked === 'prossimi') setTab('prossimi')
+  }, [asked, setTab])
   const [year, setYear] = useState<number | 'all'>('all')
   const [title, setTitle] = useState<string>('all')
   const named = useMemo(() => nameDividends(d.rows, c.portfolio.assets ?? {}), [d.rows, c.portfolio.assets])
@@ -46,8 +57,13 @@ function DividendsReady({ c }: { c: Ready }) {
         <h1>Dividendi</h1>
         <PortfolioPicker options={c.options} selectedId={c.selectedId} onSelect={id => { c.select(id); setTitle('all') }} />
       </header>
-
-      {d.status === 'loading' ? (
+      <div className="seg" role="group" aria-label="Vista dei dividendi">
+        <button type="button" aria-pressed={tab === 'prossimi'} onClick={() => setTab('prossimi')}>Prossimi 12 mesi</button>
+        <button type="button" aria-pressed={tab === 'incassati'} onClick={() => setTab('incassati')}>Già incassati</button>
+      </div>
+      {tab === 'prossimi' ? (
+        <DividendCalendarView cal={cal} valueEur={c.totals.valueEur} dichiarativo={dich} />
+      ) : d.status === 'loading' ? (
         <div className="card skeleton" style={{ height: 200 }} />
       ) : !named.length ? (
         <div className="card"><p className="muted">Nessun dividendo in questo portafoglio.</p></div>
