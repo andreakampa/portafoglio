@@ -3,6 +3,7 @@ import { IbkrSyncNotice } from '../components/IbkrSyncNotice'
 import { MarginCard } from '../components/MarginCard'
 import { summarizeMargin, type MarginPortfolio } from '../domain/engine/margin'
 import { RecentTradesCard } from '../components/RecentTradesCard'
+import { UsSessionCard } from '../components/UsSessionCard'
 import { HistoryCard, IndicesCard } from '../components/MarketCards'
 import { WelcomeCard } from '../components/PortfolioAdmin'
 import { Kpi, PortfolioPicker } from '../components/PortfolioPicker'
@@ -51,6 +52,7 @@ export function Overview() {
         </div>
         <div className="overview-side">
           {c.status === 'ready' && <RecentTradesCard c={c} />}
+          <UsSessionCard />
           <IndicesCard />
           <WatchlistSummary />
           {c.status === 'ready' && <MarginCard c={c} compact />}
