@@ -111,6 +111,7 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
   - **Dividendi (29/11/2026, menu Dividendi; anche dal riquadro Dividendi di Posizioni):** tutti i dividendi del portafoglio come nel sito vecchio:
     filtro per anno e titolo, totali (lordo, ritenute, imposta 26%, netto), barre per mese o per anno, somma per titolo, lista completa e CSV.
     Veri dai movimenti di cassa IBKR, altrimenti stima Yahoo (`domain/dividendList.ts`, `pages/Dividends.tsx`).
+    **Calendario (08/12/2026):** vista «Prossimi 12 mesi» (predefinita, scelta ricordata): ogni dividendo Yahoo dell'ultimo anno ripetuto un anno dopo × quantità di oggi, netto, cambio di oggi; griglia dei mesi e pagamenti del mese; in Panoramica riquadro «Prossimi dividendi» (`domain/dividendCalendar.ts`, `components/DividendCalendar.tsx`). Solo stime: nessuna fonte dei dividendi annunciati.
 - **Nuovo motore** (`app/src/domain/engine/`; 123 test in tutto il progetto). Applica le regole di [regole-fiscali.md](regole-fiscali.md):
   - costo medio in amministrato, LIFO in dichiarativo;
   - short inclusi nel cassetto;

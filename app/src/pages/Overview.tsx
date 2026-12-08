@@ -1,3 +1,5 @@
+import { UpcomingDividendsCard } from '../components/DividendCalendar'
+import { useDividendCalendar } from '../data/useDividendCalendar'
 import { Link } from 'react-router'
 import { IbkrSyncNotice } from '../components/IbkrSyncNotice'
 import { MarginCard } from '../components/MarginCard'
@@ -52,6 +54,7 @@ export function Overview() {
         </div>
         <div className="overview-side">
           {c.status === 'ready' && <RecentTradesCard c={c} />}
+          {c.status === 'ready' && <UpcomingDividends c={c} />}
           <UsSessionCard />
           <IndicesCard />
           <WatchlistSummary />
@@ -60,6 +63,12 @@ export function Overview() {
       </div>
     </section>
   )
+}
+
+/** Prossimi tre stacchi del portafoglio scelto (calendario dei dividendi). */
+function UpcomingDividends({ c }: { c: Ready }) {
+  const cal = useDividendCalendar(c.portfolio, c.fx, c.latestFx)
+  return <UpcomingDividendsCard cal={cal} />
 }
 
 function KpiRow({ c }: { c: Ready }) {
