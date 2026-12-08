@@ -8,7 +8,7 @@ export interface QuoteLike {
   low52?: number | null
   high52?: number | null
   spark?: number[]
-  ext?: { kind: 'pre' | 'post'; price: number; pct: number } | null
+  ext?: { kind: 'pre' | 'post' | 'night'; price: number; pct: number } | null
 }
 
 export interface PositionRow {
@@ -29,7 +29,7 @@ export interface PositionRow {
   high52?: number | null
   spark?: number[]
   /** Pre-market o after-market: prezzo fuori orario e variazione % sulla chiusura della seduta. */
-  ext?: { kind: 'pre' | 'post'; price: number; pct: number } | null
+  ext?: { kind: 'pre' | 'post' | 'night'; price: number; pct: number } | null
   valueEur: number | null
   /** Risultato non realizzato in EUR (al cambio di oggi), positivo = guadagno anche per gli short. */
   unrealizedEur: number | null

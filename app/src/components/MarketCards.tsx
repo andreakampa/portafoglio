@@ -130,7 +130,7 @@ export function IndicesCard() {
 }
 
 /** Variazione fuori orario: quella di Yahoo, se c'è, altrimenti quella del future dell'indice. */
-function offHours(phase: UsPhase | undefined, quote: Quote | undefined, futureQuote: Quote | undefined): { kind: 'pre' | 'post'; pct: number; fromFuture: boolean } | null {
+function offHours(phase: UsPhase | undefined, quote: Quote | undefined, futureQuote: Quote | undefined): { kind: 'pre' | 'post' | 'night'; pct: number; fromFuture: boolean } | null {
   if (quote?.ext) return { kind: quote.ext.kind, pct: quote.ext.pct, fromFuture: false }
   if ((phase === 'pre' || phase === 'post') && futureQuote) {
     const ch = dayChange(futureQuote.price, futureQuote.previousClose)
@@ -143,7 +143,7 @@ export function MarketKpi({ tile, quote, phase, futureQuote, stale }: { tile: Ma
   const ch = quote && !stale ? dayChange(quote.price, quote.previousClose) : null
   const valueRef = usePriceFlash(quote?.price)
   const off = tile.future ? offHours(phase, quote, futureQuote) : null
-  const offLabel = off ? (off.kind === 'pre' ? 'Pre-mercato' : 'Dopo la chiusura') : ''
+  const offLabel = off ? (off.kind === 'pre' ? 'Pre-mercato' : off.kind === 'night' ? 'Notte' : 'Dopo la chiusura') : ''
   return (
     <div className="kpi">
       <span className="kpi-label">{tile.name}</span>
@@ -151,7 +151,7 @@ export function MarketKpi({ tile, quote, phase, futureQuote, stale }: { tile: Ma
       <span className={`kpi-hint ${ch === null ? '' : ch >= 0 ? 'pos' : 'neg'}`}>{stale ? 'prezzo in arrivo' : ch === null ? 'in caricamento' : `${pct(ch)} oggi`}</span>
       {off && (
         <span className="kpi-hint kpi-off" title={`${offLabel}${off.fromFuture ? ' (dal future)' : ''}: ${pct(off.pct)}`}>
-          <span aria-hidden="true">{off.kind === 'pre' ? '☀️' : '🌇'}</span>
+          <span aria-hidden="true">{off.kind === 'pre' ? '☀️' : off.kind === 'night' ? '🌃' : '🌇'}</span>
           <span className="sr-only">{offLabel}</span> <span className={off.pct >= 0 ? 'pos' : 'neg'}>{pct(off.pct)}</span>
           {off.fromFuture && <span> fut.</span>}
         </span>
