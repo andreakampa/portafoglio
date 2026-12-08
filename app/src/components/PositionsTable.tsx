@@ -74,13 +74,16 @@ function RowButtons({ group, r, onAction, compact }: { group: GroupId; r: Positi
   )
 }
 
-/** Pre-market (🌅) o after-market (🌙) come nel sito vecchio: nuovo prezzo e variazione % sulla chiusura. */
+const EXT_LABEL = { pre: 'Pre-market', post: 'After-market', night: 'Notte' } as const
+const EXT_ICON = { pre: '🌅', post: '🌙', night: '🌃' } as const
+
+/** Pre-market (🌅), after-market (🌙) o sessione notturna (🌃, dal 6/12/2026): nuovo prezzo e variazione % sulla chiusura. */
 function ExtPrice({ r }: { r: PositionRow }) {
   if (!r.ext) return null
-  const label = r.ext.kind === 'pre' ? 'Pre-market' : 'After-market'
+  const label = EXT_LABEL[r.ext.kind]
   return (
     <small className="cell-sub ext-price nowrap" title={`${label}: ${money(r.ext.price, r.currency)} (${pct(r.ext.pct)} sul prezzo di chiusura)`}>
-      <span aria-hidden="true">{r.ext.kind === 'pre' ? '🌅' : '🌙'}</span>
+      <span aria-hidden="true">{EXT_ICON[r.ext.kind]}</span>
       <span className="sr-only">{label}</span> {money(r.ext.price, r.currency)} <span className={tone(r.ext.pct)}>{pct(r.ext.pct)}</span>
     </small>
   )

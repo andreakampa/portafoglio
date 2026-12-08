@@ -11,12 +11,19 @@ export interface Quote {
   high52?: number | null
   /** Prezzi della giornata (ogni 5 minuti, al massimo ~40 punti) per il grafichino. */
   spark?: number[]
-  /** Pre-market o after-market (borse USA): ultimo prezzo fuori orario e variazione sul prezzo di chiusura. */
+  /** Pre-market, after-market o sessione notturna (borse USA): ultimo prezzo fuori orario e variazione sul prezzo di chiusura. */
   ext?: ExtendedQuote | null
 }
 
+/**
+ * Fasi fuori orario delle borse USA (ora di New York). Dal 6/12/2026 Nasdaq e NYSE Arca sono aperti 23 ore su 5:
+ * notte 21:00–04:00, pre-market 04:00–09:30, seduta 09:30–16:00, after-market 16:00–20:00, pausa 20:00–21:00.
+ * La chiusura ufficiale resta quella delle 16:00.
+ */
+export type ExtendedKind = 'pre' | 'post' | 'night'
+
 export interface ExtendedQuote {
-  kind: 'pre' | 'post'
+  kind: ExtendedKind
   price: number
   /** Variazione % rispetto al prezzo della seduta (regularMarketPrice), come nel sito vecchio. */
   pct: number
@@ -62,11 +69,16 @@ export function parseYahoo(json: YahooChart): Quote | null {
   const inRegular = (t: number | undefined) => t === undefined || !reg?.start || !reg.end || (t >= reg.start && t <= reg.end)
   // Fuori orario: l'ultimo prezzo è prima dell'apertura (pre-market) o dopo la chiusura (after-market).
   // L'asta di chiusura delle borse europee cade proprio sull'orario di chiusura: è seduta normale, non after-market.
+  // Sessione notturna (dal 6/12/2026, 21:00–04:00 di New York): un prezzo dopo la fine dell'after-market o prima
+  // dell'inizio del pre-market. Solo dove Yahoo dà pre e post veri (borse USA), mai come prezzo della seduta.
   let ext: ExtendedQuote | null = null
   const last = points.at(-1)
   if (last?.t !== undefined && reg?.start && reg.end) {
-    const kind = last.t > reg.end && (!post?.start || last.t >= post.start) ? 'post'
-      : last.t < reg.start && (!pre?.start || last.t >= pre.start) ? 'pre' : null
+    const hasExt = !!(pre?.start && pre.end && pre.end > pre.start && post?.start && post.end && post.end > post.start)
+    const kind: ExtendedKind | null = last.t > reg.end && (!post?.start || last.t >= post.start)
+      ? (hasExt && last.t > post!.end! ? 'night' : 'post')
+      : last.t < reg.start && (!pre?.start || last.t >= pre.start) ? 'pre'
+        : last.t < reg.start && hasExt ? 'night' : null
     if (kind) ext = { kind, price: Number(last.c.toPrecision(6)), pct: ((last.c - price) / price) * 100 }
   }
   // Futures alla riapertura (domenica sera, ogni sera dopo la pausa): Yahoo a volte lascia per un po' in

@@ -45,6 +45,27 @@ describe('pre-market e after-market', () => {
     expect(q?.ext).toBeNull()
     expect(q?.spark).toEqual([198, 201])
   })
+  it('sessione notturna (dal 6/12/2026): dopo la fine dell\'after-market', () => {
+    const q = parseYahoo(chart([250, 350, 450], [199, 202, 206]))
+    expect(q?.ext).toEqual({ kind: 'night', price: 206, pct: 3 })
+    expect(q?.price).toBe(200) // la chiusura ufficiale resta quella delle 16:00
+  })
+  it('sessione notturna prima del pre-market: non diventa il prezzo della seduta', () => {
+    const q = parseYahoo({ chart: { result: [{
+      meta: { symbol: 'AMZN', regularMarketPrice: 200, chartPreviousClose: 190, currency: 'USD', regularMarketTime: 20, currentTradingPeriod: period },
+      timestamp: [50, 60], indicators: { quote: [{ close: [201, 210] }] },
+    }] } })
+    expect(q?.ext).toEqual({ kind: 'night', price: 210, pct: 5 })
+    expect(q).toMatchObject({ price: 200, time: 20000 })
+  })
+  it('borse senza pre e post veri: niente sessione notturna', () => {
+    const eu = { pre: { start: 200, end: 200 }, regular: { start: 200, end: 300 }, post: { start: 300, end: 300 } }
+    const q = parseYahoo({ chart: { result: [{
+      meta: { symbol: 'ENI.MI', regularMarketPrice: 14, currency: 'EUR', currentTradingPeriod: eu },
+      timestamp: [350], indicators: { quote: [{ close: [14.2] }] },
+    }] } })
+    expect(q?.ext?.kind).not.toBe('night')
+  })
   it('durante la seduta, o senza orari: niente fuori orario', () => {
     expect(parseYahoo(chart([150, 250], [195, 201]))?.ext).toBeNull()
     expect(parseYahoo({ chart: { result: [{ meta: { symbol: 'ENI.MI', regularMarketPrice: 14 }, indicators: { quote: [{ close: [14] }] } }] } })?.ext).toBeNull()
