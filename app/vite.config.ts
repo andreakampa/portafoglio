@@ -24,7 +24,7 @@ const csp = (): Plugin => ({
   // Cloudflare Pages legge dist/_headers e manda queste intestazioni con ogni pagina (anche frame-ancestors,
   // che nel <meta> il browser ignora).
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: '_headers', source: buildHeadersFile() })
+    this.emitFile({ type: 'asset', fileName: '_headers', source: buildHeadersFile(undefined, BASE) })
   },
 })
 
@@ -50,8 +50,10 @@ export default defineConfig({
     react(),
     csp(),
     VitePWA({
-      // Aggiornamento automatico: niente più "premi Ctrl+F5" dopo una pubblicazione.
+      // Aggiornamento automatico: il service worker nuovo prende subito il controllo (skipWaiting + clientsClaim).
+      // La registrazione la fa src/lib/swUpdate.ts (controlli periodici, ricarica o banner), non lo script del plugin.
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Gruzzolo',
@@ -77,6 +79,10 @@ export default defineConfig({
         navigateFallbackDenylist: [/privacy\.html$/],
         // Gestione delle notifiche push (public/push-sw.js).
         importScripts: ['push-sw.js'],
+        skipWaiting: true,
+        clientsClaim: true,
+        // Le cache delle versioni precedenti si buttano appena la nuova è attiva.
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

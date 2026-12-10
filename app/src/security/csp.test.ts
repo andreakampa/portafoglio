@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCsp, buildHeadersFile, CSP_DIRECTIVES, SECURITY_HEADERS } from './csp'
+import { buildCsp, buildHeadersFile, cacheRules, CSP_DIRECTIVES, IMMUTABLE, NO_CACHE, SECURITY_HEADERS } from './csp'
 
 describe('Content Security Policy', () => {
   const csp = buildCsp()
@@ -47,5 +47,23 @@ describe('Intestazioni di Cloudflare Pages (_headers)', () => {
 
   it('ogni intestazione sta su una riga sola', () => {
     for (const v of Object.values(SECURITY_HEADERS)) expect(v).not.toMatch(/[\r\n]/)
+  })
+
+  it('la pagina, il service worker e i suoi script si riscaricano sempre; i file con impronta restano un anno', () => {
+    for (const path of ['/', '/index.html', '/sw.js', '/manifest.webmanifest', '/push-sw.js', '/workbox-*'])
+      expect(file).toContain(`\n${path}\n  Cache-Control: ${NO_CACHE}\n`)
+    expect(file).toContain(`\n/assets/*\n  Cache-Control: ${IMMUTABLE}\n`)
+    expect(IMMUTABLE).toContain('immutable')
+  })
+
+  it('ogni percorso ha una sola regola di cache (Cloudflare unirebbe due valori)', () => {
+    const paths = cacheRules().map(([p]) => p)
+    expect(new Set(paths).size).toBe(paths.length)
+    expect(file.split('\n').filter(l => l.includes('Cache-Control')).length).toBe(paths.length)
+    expect(SECURITY_HEADERS['Cache-Control']).toBeUndefined()
+  })
+
+  it('con un indirizzo di base diverso le regole lo seguono', () => {
+    expect(cacheRules('/portafoglio/v2/').map(([p]) => p)).toContain('/portafoglio/v2/sw.js')
   })
 })
