@@ -65,6 +65,11 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     Passo 5 (export decifrato) incluso nel 3. Passo 6 fatto: informativa `components/PrivacyText.tsx` alla registrazione e in Impostazioni → Privacy.
 - **v2 online** su https://miogruzzolo.pages.dev (dal 26/11/2026; `/portafoglio/v2/` su GitHub Pages è stato tolto)
   - Login, registrazione con invito, PWA che si aggiorna da sola.
+    **Aggiornamento dopo una pubblicazione (10/12/2026, `app/src/lib/swUpdate.ts`):** il service worker nuovo prende subito il controllo;
+    si cercano versioni nuove al ritorno in primo piano e ogni 30 minuti; se l'app è aperta da meno di 20 s e nessun campo è in uso ricarica
+    da sola una volta, altrimenti banner in alto «È pronta una nuova versione · Aggiorna». File JS sparito (`vite:preloadError`) → una sola ricarica.
+    Cache su Cloudflare (`cacheRules` in `security/csp.ts`, nel `_headers`): `no-cache` su `/`, `index.html`, `sw.js`, manifest, `push-sw.js`, `workbox-*`;
+    `immutable` per un anno su `assets/*`. Basta un solo caricamento per vedere la versione nuova.
   - **Posizioni:** valore, PMC e risultato, con schede su telefono e tabella su PC.
     **Pannello ⚙ Colonne (03/12/2026):** colonne in tabella in fila da sinistra a destra, numerate come nell'intestazione, da trascinare (dito: pressione lunga), ✕ toglie;
     sotto le altre colonne in ordine alfabetico con «+» (in fondo a destra) e «Ripristina colonne iniziali» (`components/ColumnPicker.tsx`). Le frecce ← → spostano fra le sole colonne visibili.
@@ -231,7 +236,7 @@ Prove nel browser: Chrome headless + emulatori con la copia del backup (script i
 9. **Assistente AI (fatto, 22/11/2026, PR `assistente`):** pagina Assistente (barra laterale su PC; sul telefono da Altro → Strumenti), stessa chiave Gemini del sito vecchio (`localStorage.gemini_api_key`, stesso dominio), Worker `/chat` invariato. Contesto = `buildAiContext` (posizioni, totali, fiscale dell'anno, minus disponibili, ultimi 25 movimenti; niente nome del conto), domande suggerite, storico della conversazione solo in memoria. Provato fino a Gemini con chiave finta (errore gestito). **Dismissione del sito vecchio:** solo a checklist di parità completata.
 
 ## Da chiedere o verificare con Andrea
-- Aggiornare la PWA sul telefono (chiuderla e riaprirla due volte) e controllare: scheda "Dividendi" nel Fiscale per ogni portafoglio (Mediolanum: Meta ≈ 0,58 €, Microsoft ≈ 3,45 € netti), scheda "Piani PAC".
+- Aggiornare la PWA sul telefono (chiuderla e riaprirla) e controllare: scheda "Dividendi" nel Fiscale per ogni portafoglio (Mediolanum: Meta ≈ 0,58 €, Microsoft ≈ 3,45 € netti), scheda "Piani PAC".
 - Dopo qualche giorno di uso: i movimenti inseriti a mano nella v2 tornano con i numeri attesi? (verificato solo sugli emulatori)
 - I prospetti di Mediolanum e Trade Republic (plus, minus, cassetto) per confrontarli con il motore.
 - I punti fiscali incerti elencati in fondo a [regole-fiscali.md](regole-fiscali.md).

@@ -18,6 +18,7 @@ import { TaxReturn } from './pages/TaxReturn'
 import { Watchlist } from './pages/Watchlist'
 import { Assistant } from './pages/Assistant'
 import { More } from './pages/More'
+import { UpdateBanner } from './components/UpdateBanner'
 
 // Hash router: su GitHub Pages ogni indirizzo funziona anche ricaricando la pagina.
 const router = createHashRouter([
@@ -62,8 +63,11 @@ function Gate() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Gate />
-    </AuthProvider>
+    <>
+      <UpdateBanner />
+      <AuthProvider>
+        <Gate />
+      </AuthProvider>
+    </>
   )
 }

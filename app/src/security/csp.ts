@@ -66,7 +66,30 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'Cross-Origin-Opener-Policy': 'same-origin',
 }
 
-/** Contenuto del file `_headers` di Cloudflare Pages: le stesse intestazioni su tutte le pagine. */
-export function buildHeadersFile(headers: Record<string, string> = SECURITY_HEADERS): string {
-  return ['/*', ...Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`)].join('\n') + '\n'
+/** Da riscaricare sempre (il browser chiede al server se sono cambiati): la pagina, il service worker e ciò che carica. */
+export const NO_CACHE = 'no-cache'
+/** File con l'impronta nel nome (assets/index-AbC123.js): se cambiano cambia il nome, quindi si tengono un anno. */
+export const IMMUTABLE = 'public, max-age=31536000, immutable'
+
+/**
+ * Regole di cache per la pubblicazione: senza queste il browser poteva tenersi index.html o sw.js vecchi
+ * e servivano due caricamenti per vedere una versione nuova. `workbox-*.js` e `push-sw.js` li carica il service worker.
+ */
+export function cacheRules(base = '/'): [string, string][] {
+  return [
+    [base, NO_CACHE],
+    [`${base}index.html`, NO_CACHE],
+    [`${base}sw.js`, NO_CACHE],
+    [`${base}manifest.webmanifest`, NO_CACHE],
+    [`${base}push-sw.js`, NO_CACHE],
+    [`${base}workbox-*`, NO_CACHE],
+    [`${base}assets/*`, IMMUTABLE],
+  ]
+}
+
+/** Contenuto del file `_headers` di Cloudflare Pages: le intestazioni di sicurezza su tutte le pagine, poi la cache. */
+export function buildHeadersFile(headers: Record<string, string> = SECURITY_HEADERS, base = '/'): string {
+  const security = ['/*', ...Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`)]
+  const cache = cacheRules(base).flatMap(([path, value]) => ['', path, `  Cache-Control: ${value}`])
+  return [...security, ...cache].join('\n') + '\n'
 }
