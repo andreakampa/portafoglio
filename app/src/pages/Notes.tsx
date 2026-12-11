@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNotes, type NoteDraft } from '../data/useNotes'
-import { NOTE_KINDS, parseTickers, sortNotes, upcoming, type Note, type NoteKind } from '../domain/notes'
+import { NOTE_KINDS, sortNotes, upcoming, type Note, type NoteKind } from '../domain/notes'
 import { TagButton } from '../components/Tag'
+import { TickerTagInput } from '../components/TickerTagInput'
 import { localToday } from '../lib/today'
 
 const TODAY = localToday()
@@ -93,7 +94,7 @@ function NoteForm({ initial, onSubmit, onCancel }: { initial?: Note; onSubmit: (
   const [kind, setKind] = useState<NoteKind>(initial?.kind ?? 'idea')
   const [title, setTitle] = useState(initial?.title ?? '')
   const [body, setBody] = useState(initial?.body ?? '')
-  const [tickers, setTickers] = useState(initial?.tickers?.join(', ') ?? '')
+  const [tickers, setTickers] = useState<string[]>(initial?.tickers ?? [])
   const [date, setDate] = useState(initial?.date ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -107,7 +108,7 @@ function NoteForm({ initial, onSubmit, onCancel }: { initial?: Note; onSubmit: (
         kind,
         title: title.trim().slice(0, 140),
         body: body.trim().slice(0, 4000),
-        tickers: parseTickers(tickers),
+        tickers,
         date: date || undefined,
         pinned: initial?.pinned ?? false,
         done: initial?.done ?? false,
@@ -132,7 +133,7 @@ function NoteForm({ initial, onSubmit, onCancel }: { initial?: Note; onSubmit: (
       <label>Titolo<input value={title} onChange={e => setTitle(e.target.value)} maxLength={140} autoFocus /></label>
       <label>Testo<textarea rows={4} value={body} onChange={e => setBody(e.target.value)} maxLength={4000} /></label>
       <div className="form-row">
-        <label>Titoli collegati<input value={tickers} onChange={e => setTickers(e.target.value)} placeholder="es. NVDA, RACE.MI" autoCapitalize="characters" /></label>
+        <TickerTagInput value={tickers} onChange={setTickers} />
         <label>{kind === 'evento' ? 'Data evento' : 'Data (facoltativa)'}<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
       </div>
       <p className="auth-error" role="alert">{error}</p>
