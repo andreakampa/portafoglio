@@ -3,12 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#1f2a2e" />
+    <meta name="theme-color" content="#121219" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png" />
+    <!-- Schermata di avvio: file a parte perché la sicurezza della pagina non ammette stili in linea. -->
+    <link rel="stylesheet" href="/boot.css" />
     <title>Gruzzolo</title>
   </head>
   <body>
+    <!-- Logo e nome mentre l'app si carica; li toglie src/lib/boot.ts quando l'app è pronta. -->
+    <div id="boot" class="boot" role="status" aria-label="Caricamento di Gruzzolo">
+      <img class="boot-logo" src="/favicon.svg" alt="" width="112" height="112" />
+      <div class="boot-name">Gruzzolo</div>
+      <div class="boot-bar"><i></i></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

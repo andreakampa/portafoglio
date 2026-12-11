@@ -11,8 +11,8 @@ self.addEventListener('push', event => {
     self.registration.showNotification(data.title || 'Gruzzolo', {
       body: data.body || '',
       tag: data.tag,
-      icon: scope + 'icon-192.png',
-      badge: scope + 'icon-192.png',
+      icon: scope + 'icon-192-v2.png',
+      badge: scope + 'icon-192-v2.png',
       data: { url: data.url || scope },
     }),
   )
