@@ -1,4 +1,5 @@
 import { Margin } from './pages/Margin'
+import { BootSplash } from './components/BootSplash'
 import { createHashRouter, RouterProvider } from 'react-router'
 import { AuthProvider } from './auth/AuthContext'
 import { CryptoGate } from './auth/CryptoGate'
@@ -47,7 +48,7 @@ function Gate() {
   const { state } = useAuth()
   switch (state.status) {
     case 'loading':
-      return <div className="splash" aria-busy="true" />
+      return <BootSplash />
     case 'signedOut':
       return <LoginScreen />
     case 'needsInvite':

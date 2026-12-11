@@ -3,6 +3,7 @@
 // - accessi successivi: la chiave si apre con la password (e resta su questo dispositivo fino a "Esci");
 // - password reimpostata via email: si apre con la chiave di recupero e si richiude con la password nuova.
 // L'amministratore resta in chiaro (chiave null).
+import { BootSplash } from '../components/BootSplash'
 import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { get, ref, set } from 'firebase/database'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -68,7 +69,7 @@ export function CryptoGate({ children }: { children: ReactNode }) {
 
   switch (state.s) {
     case 'loading':
-      return <div className="splash" aria-busy="true" />
+      return <BootSplash />
     case 'error':
       return (
         <Card title="Connessione non riuscita">

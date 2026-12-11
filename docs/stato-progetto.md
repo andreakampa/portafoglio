@@ -58,6 +58,9 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     Passo 4 fatto: regole (`users/$uid`): per chi non è admin ogni unità deve essere `{__s:{iv,ct}}` e nient'altro; in chiaro solo `crypto`, `settings/watchlist`, `settings/push` (81 test).
     **Nuovo nome e logo: Gruzzolo** (26/11/2026, scelto da Andrea il logo "A · Sacchetto": sacchetto oro con linea che sale su verde `#0f6e66`).
     Nome e icone cambiati in v2 (menu, accesso, manifest PWA, notifiche, inviti, email, file esportati) e nelle icone del sito vecchio.
+    **Schermata di avvio e icone (11/12/2026):** all'apertura logo e nome su fondo scuro (`#boot` in `index.html`, stile in `public/boot.css`, tolta da `src/lib/boot.ts`
+    quando nessun caricamento la tiene, minimo 0,7 s). Icone rinominate `*-v2.png` perché telefoni e PC riprendano quelle nuove (l'app installata mostrava ancora il logo verde);
+    manifest con fondo e barra `#121219`. Su iPhone l'icona di un'app già aggiunta alla Home non cambia: va tolta e riaggiunta.
     Bozze in `/mnt/project-files/gruzzolo-logo/`. Indirizzo scelto: **https://miogruzzolo.pages.dev** (gruzzolo.pages.dev era già preso).
     **Indirizzo gratuito (26/11/2026):** progetto Cloudflare Pages `miogruzzolo` creato da Andrea (Framework None, NODE_VERSION=24, ramo main; ogni unione su main lo ripubblica). la v2 si compila anche alla radice (`npm run build:gruzzolo`, `APP_BASE=/`) per Cloudflare Pages collegato al repo
     (progetto `miogruzzolo`, comando `cd app && npm ci && npm run build:gruzzolo`, cartella `app/dist`). Inviti ed email usano l'indirizzo da cui si usa l'app (`lib/site.ts`).

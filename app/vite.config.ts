@@ -54,7 +54,7 @@ export default defineConfig({
       // La registrazione la fa src/lib/swUpdate.ts (controlli periodici, ricarica o banner), non lo script del plugin.
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon-v2.png'],
       manifest: {
         name: 'Gruzzolo',
         short_name: 'Gruzzolo',
@@ -63,12 +63,12 @@ export default defineConfig({
         start_url: BASE,
         scope: BASE,
         display: 'standalone',
-        background_color: '#f7f5f0',
-        theme_color: '#1f2a2e',
+        background_color: '#121219',
+        theme_color: '#121219',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-192-v2.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512-v2.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512-v2.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
