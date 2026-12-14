@@ -14,10 +14,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { mergeIbkrWatchlists, yahooSymbol } from '../app/src/domain/watchlist.ts'
+import { APP_URL } from '../app/src/lib/site.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const B = p => path.join(ROOT, '.backup', p)
 const PROXY = 'https://finance-proxy.andrea-kampa.workers.dev'
+/** Il proxy risponde solo alle pagine del sito (ALLOWED_ORIGINS in workers/finance-proxy). */
+const SITE = new URL(APP_URL).origin
 
 // Simboli che IBKR scrive in modo diverso da Yahoo (indici, cambi, cripto, titoli italiani senza borsa indicata).
 const KNOWN = {
@@ -27,15 +30,21 @@ const KNOWN = {
 }
 const SUFFIXES = ['.MI', '.DE', '.AS', '.PA', '.SW', '.L', '.MC', '.TO']
 
-async function quote(symbol) {
+/**
+ * Nome del titolo se Yahoo lo conosce, null se Yahoo risponde che non esiste (404 o nessun prezzo).
+ * Ogni altro errore (proxy che rifiuta, rete) ferma tutto: altrimenti titoli validi finirebbero come "non trovati".
+ */
+async function quote(symbol, retry = true) {
   const url = `${PROXY}?url=${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`)}`
-  try {
-    const j = await (await fetch(url, { headers: { Origin: 'https://andreakampa.github.io' } })).json()
-    const m = j.chart?.result?.[0]?.meta
-    return m?.regularMarketPrice ? { name: m.longName || m.shortName || '' } : null
-  } catch {
-    return null
+  const r = await fetch(url, { headers: { Origin: SITE } })
+  if (r.status === 404) return null
+  if (r.status === 429 && retry) {
+    await new Promise(ok => setTimeout(ok, 61_000))
+    return quote(symbol, false)
   }
+  if (!r.ok) throw new Error(`Prezzi non disponibili per ${symbol}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`)
+  const m = (await r.json()).chart?.result?.[0]?.meta
+  return m?.regularMarketPrice ? { name: m.longName || m.shortName || '' } : null
 }
 
 /** Simbolo Yahoo per uno strumento IBKR: tabella, borsa indicata (@BVME…), cripto; poi prova con i suffissi più comuni. */
@@ -53,6 +62,9 @@ async function resolve(desc, idEx) {
   }
   return { symbol: first, notFound: true }
 }
+
+// Se il confronto si ferma a metà non deve restare in giro la patch di un giro precedente.
+fs.rmSync(B('watchlist-patch.json'), { force: true })
 
 const lists = JSON.parse(fs.readFileSync(B('ibkr-watchlists.json'), 'utf8'))
 const current = JSON.parse(fs.readFileSync(B('watchlist-attuale.json'), 'utf8') || 'null') ?? {}
