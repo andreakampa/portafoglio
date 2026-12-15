@@ -41,3 +41,18 @@ describe('riquadro del pannello Mercati', () => {
     expect(container.textContent).not.toMatch(/☀️|🌇/)
   })
 })
+
+describe('bandiere', () => {
+  it('gli indici USA hanno la bandiera, cambio e crypto no', () => {
+    const { rerender } = render(<MarketKpi tile={{ symbol: '^NDX', name: 'Nasdaq 100', decimals: 2, flag: 'US' }} quote={q(100)} />)
+    expect(screen.getByRole('img', { name: 'Stati Uniti' })).toBeTruthy()
+    rerender(<MarketKpi tile={tile} quote={q(100)} />)
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('sotto la variazione può mostrare una riga in più (stato della borsa asiatica)', () => {
+    render(<MarketKpi tile={{ symbol: '^N225', name: 'Nikkei 225', decimals: 2, flag: 'JP' }} quote={q(100)}><span>Chiusa alle 07:30</span></MarketKpi>)
+    expect(screen.getByRole('img', { name: 'Giappone' })).toBeTruthy()
+    expect(screen.getByText('Chiusa alle 07:30')).toBeTruthy()
+  })
+})

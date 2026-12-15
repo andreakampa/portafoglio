@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, dayChange, formatTilePrice, futureStale, futuresOpen, openingSentiment, usMarketPhase, vixStatus } from './market.ts'
+import { ASIA_TILES, FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, asiaMarketState, dayChange, formatTilePrice, futureStale, futuresOpen, openingSentiment, usMarketPhase, vixStatus } from './market.ts'
 
 describe('VIX', () => {
   it('calmo sotto 20, nervoso fino a 25, paura (giallo) da 25 a 30, paura estrema (rosso) da 30', () => {
@@ -69,5 +69,44 @@ describe("futures fermi alla riapertura", () => {
     expect(futureStale(fridayClose, new Date("2026-11-28T15:00:00Z"))).toBe(false)
     expect(futureStale(Date.parse("2026-11-29T23:05:00Z"), new Date("2026-11-29T23:15:00Z"))).toBe(false)
     expect(futureStale(0, new Date("2026-11-29T23:15:00Z"))).toBe(false)
+  })
+})
+
+describe('borse asiatiche', () => {
+  const nikkei = ASIA_TILES.find(t => t.symbol === '^N225')!
+  const hsi = ASIA_TILES.find(t => t.symbol === '^HSI')!
+  const kospi = ASIA_TILES.find(t => t.symbol === '^KS11')!
+  // Martedì 15/12/2026: Tokyo è UTC+9, Hong Kong UTC+8.
+  const utc = (h: number, m = 0, d = 15) => new Date(Date.UTC(2026, 11, d, h, m))
+
+  it('tutti gli indici asiatici hanno bandiera e orari', () => {
+    expect(ASIA_TILES.map(t => t.flag)).toEqual(['JP', 'HK', 'CN', 'KR'])
+    for (const t of ASIA_TILES) expect(t.sessions.length).toBeGreaterThan(0)
+  })
+
+  it('Tokyo: prima, durante, pausa pranzo e dopo la seduta', () => {
+    expect(asiaMarketState(nikkei, utc(23, 30, 14))).toEqual({ kind: 'before', at: utc(0) }) // 08:30 a Tokyo
+    expect(asiaMarketState(nikkei, utc(1))).toEqual({ kind: 'open', at: utc(2, 30) }) // 10:00, pausa alle 11:30
+    expect(asiaMarketState(nikkei, utc(3))).toEqual({ kind: 'lunch', at: utc(3, 30) }) // 12:00, riprende 12:30
+    expect(asiaMarketState(nikkei, utc(5))).toEqual({ kind: 'open', at: utc(6, 30) }) // 14:00, chiude 15:30
+    expect(asiaMarketState(nikkei, utc(6, 45))).toEqual({ kind: 'after', at: utc(6, 30) })
+  })
+
+  it('Hong Kong chiude alle 16 locali, Seul non ha pausa pranzo', () => {
+    expect(asiaMarketState(hsi, utc(7, 30))).toEqual({ kind: 'open', at: utc(8) })
+    expect(asiaMarketState(kospi, utc(3))).toEqual({ kind: 'open', at: utc(6, 30) })
+  })
+
+  it('fine settimana in ora locale: sabato mattina a Tokyo è ancora venerdì sera in Italia', () => {
+    expect(asiaMarketState(nikkei, utc(23, 30, 18)).kind).toBe('weekend') // sab 19/12 08:30 a Tokyo
+    expect(asiaMarketState(nikkei, utc(12, 0, 20)).kind).toBe('weekend') // dom 20/12
+  })
+
+  it('festività: a borsa aperta da oltre 30 minuti il prezzo è ancora di ieri', () => {
+    const yesterday = utc(6, 30, 14).getTime()
+    expect(asiaMarketState(nikkei, utc(1), yesterday).kind).toBe('holiday')
+    expect(asiaMarketState(nikkei, utc(0, 10), yesterday).kind).toBe('open') // appena aperta: Yahoo può essere in ritardo
+    expect(asiaMarketState(nikkei, utc(1), utc(0, 55).getTime()).kind).toBe('open')
+    expect(asiaMarketState(nikkei, utc(7), utc(6, 30).getTime()).kind).toBe('after')
   })
 })
