@@ -114,6 +114,11 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     paura 25–30 giallo, paura estrema da 30 rosso), Nasdaq 100, S&P 500, VIX, VXN, EUR/USD, BTC ed ETH in dollari; variazione del giorno
     verde/rossa, prezzo che lampeggia quando cambia, aggiornamento ogni minuto con l'app in primo piano. Fuori orario sugli indici ☀️ (pre)
     o 🌇 (sera) con la variazione del future (Yahoo non dà il pre-mercato degli indici); festività USA non considerate.
+    **Pagina Asia (15/12/2026, richiesta di Andrea):** terza pagina (Indici · Futures · Asia) con Nikkei 225, Hang Seng, Shanghai Composite e Kospi
+    (indici cash Yahoo `^N225`, `^HSI`, `000001.SS`, `^KS11`: di mattina la seduta è chiusa, quindi dicono com'è andata la notte), «Notte asiatica»
+    positiva/negativa/neutra (media, ±0,30%), stato di ogni borsa in ora italiana (aperta fino a, pausa pranzo, chiusa, fine settimana; festività
+    riconosciute dal prezzo fermo a ieri, `asiaMarketState` in `domain/market.ts`). Bandiere disegnate in SVG (`components/Flag.tsx`, le emoji su Windows
+    non si vedono) accanto a ogni indice e future, USA compresi; cambio e crypto senza.
     Futures: ES, NQ, YM, RTY con sentiment di apertura (media oltre ±0,30%). Tutto da Yahoo via proxy, logica in `domain/market.ts`.
     Riapertura dei futures (domenica sera, dopo la pausa delle 17 NY): se Yahoo tiene fermo il prezzo vale l'ultima barra da 5 minuti; se il prezzo ha più di 20 minuti a mercato aperto si scrive «prezzo in arrivo» e non entra nel sentiment (`futureStale`).
   - **Minus in scadenza (04/12/2026):** nel Fiscale (anno in corso) riquadro «Minus che scadono il 31/12» con le vendite proposte (prima i titoli con più guadagno,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { BENCHMARKS, useHistory } from '../data/useHistory'
 import { indexReturn, rebase } from '../domain/engine/history'
@@ -6,9 +6,10 @@ import { incomeByDate } from '../domain/engine/income'
 import type { CashflowLike } from '../domain/engine/dividends'
 import type { FxLookup } from '../domain/engine/types'
 import { useDividends } from '../data/useDividends'
-import { FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, VIX_ALERT, VIX_BANDS, VIX_EXTREME, dayChange, formatTilePrice, futureStale, openingSentiment, usMarketPhase, vixStatus, type MarketTile, type UsPhase } from '../domain/market'
+import { ASIA_TILES, FUTURES_TILES, FX_CRYPTO_TILES, INDEX_TILES, asiaMarketState, type AsiaTile, VIX_ALERT, VIX_BANDS, VIX_EXTREME, dayChange, formatTilePrice, futureStale, openingSentiment, usMarketPhase, vixStatus, type MarketTile, type UsPhase } from '../domain/market'
 import type { RawPortfolio } from '../domain/engine/portfolio'
 import { loadQuotes, type Quote } from '../lib/prices'
+import { Flag } from './Flag'
 import { eur, pct } from '../lib/format'
 import { LineChart, type Band, type LineSeries } from './LineChart'
 import { useHistoryChartPrefs } from '../data/useHistoryChartPrefs'
@@ -16,7 +17,8 @@ import { TOGGLES, setView, toggleLine, type ToggleKey } from '../domain/historyC
 import { periodChange } from '../domain/chartMeasure'
 import { localToday } from '../lib/today'
 
-const ALL_TILES = [...INDEX_TILES, ...FX_CRYPTO_TILES, ...FUTURES_TILES]
+const ALL_TILES = [...INDEX_TILES, ...FX_CRYPTO_TILES, ...FUTURES_TILES, ...ASIA_TILES]
+const PAGES = ['Indici', 'Futures', 'Asia'] as const
 const TODAY = localToday()
 const eur0 = (v: number) => `${Math.round(v).toLocaleString('it-IT')} €`
 
@@ -79,14 +81,20 @@ export function IndicesCard() {
   })
   const sentiment = openingSentiment(futChanges)
   const allStale = FUTURES_TILES.every(t => isStale(quotes[t.symbol]))
+  const asiaNow = new Date(checkedAt)
+  const asiaSentiment = openingSentiment(ASIA_TILES.map(t => {
+    const q = quotes[t.symbol]
+    return q ? dayChange(q.price, q.previousClose) : null
+  }))
 
   return (
     <div className="card">
       <div className="chart-head">
         <h2>Mercati</h2>
         <div className="seg" role="group" aria-label="Pagina del pannello Mercati">
-          <button type="button" aria-pressed={page === 0} onClick={() => goTo(0)}>Indici</button>
-          <button type="button" aria-pressed={page === 1} onClick={() => goTo(1)}>Futures</button>
+          {PAGES.map((label, i) => (
+            <button key={label} type="button" aria-pressed={page === i} onClick={() => goTo(i)}>{label}</button>
+          ))}
         </div>
       </div>
       <div className="market-pages" ref={pagesRef} onScroll={onScroll}>
@@ -120,12 +128,63 @@ export function IndicesCard() {
             Positivo o negativo oltre ±0,30% di media.
           </p>
         </section>
+        <section className="market-page" aria-label="Borse asiatiche">
+          <p className={`sentiment ${asiaSentiment ? asiaSentiment.key : ''}`}>
+            {asiaSentiment ? (
+              <>
+                <span aria-hidden="true">{asiaSentiment.key === 'pos' ? '▲' : asiaSentiment.key === 'neg' ? '▼' : '●'}</span> Notte asiatica: <b>{ASIA_MOOD[asiaSentiment.key]}</b>
+                <small> (media {pct(asiaSentiment.avg)})</small>
+              </>
+            ) : 'Borse asiatiche in caricamento'}
+          </p>
+          <div className="kpis">
+            {ASIA_TILES.map(t => (
+              <MarketKpi key={t.symbol} tile={t} quote={quotes[t.symbol]}>
+                <AsiaStateLine tile={t} now={asiaNow} quoteTime={quotes[t.symbol]?.time} />
+              </MarketKpi>
+            ))}
+          </div>
+          <p className="muted small">
+            Variazione rispetto alla chiusura precedente. Positiva o negativa oltre ±0,30% di media. Orari in ora italiana: {asiaHours(asiaNow)} (con pausa pranzo, tranne Seul).
+          </p>
+        </section>
       </div>
       <div className="market-dots" aria-hidden="true">
-        <span className={page === 0 ? 'on' : ''} />
-        <span className={page === 1 ? 'on' : ''} />
+        {PAGES.map((label, i) => <span key={label} className={page === i ? 'on' : ''} />)}
       </div>
     </div>
+  )
+}
+
+const ASIA_MOOD = { pos: 'positiva', neg: 'negativa', flat: 'neutra' } as const
+const hmIt = (d: Date) => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+
+/** Orari delle borse asiatiche nell'ora del dispositivo (cambiano di un'ora con l'ora legale italiana). */
+function asiaHours(now: Date): string {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12))
+  const span = (t: AsiaTile) => {
+    const base = day.getTime() - t.utcOffset * 3600 * 1000 - 12 * 3600 * 1000
+    const at = (m: number) => new Date(base + m * 60 * 1000)
+    return `${hmIt(at(t.sessions[0]![0]))}–${hmIt(at(t.sessions.at(-1)![1]))}`
+  }
+  return ASIA_TILES.map(t => `${t.city} ${span(t)}`).join(', ')
+}
+
+/** Riga sotto la variazione: borsa aperta (fino a quando), in pausa pranzo o chiusa. */
+function AsiaStateLine({ tile, now, quoteTime }: { tile: AsiaTile; now: Date; quoteTime?: number }) {
+  const st = asiaMarketState(tile, now, quoteTime)
+  const time = st.at ? hmIt(st.at) : ''
+  const text =
+    st.kind === 'open' ? `Aperta fino alle ${time}`
+      : st.kind === 'lunch' ? `Pausa pranzo, riapre alle ${time}`
+        : st.kind === 'before' ? `Apre alle ${time}`
+          : st.kind === 'after' ? `Chiusa alle ${time}`
+            : st.kind === 'holiday' ? 'Chiusa per festività'
+              : 'Chiusa nel fine settimana'
+  return (
+    <span className={`asia-state ${st.kind}`}>
+      <span className="session-dot" aria-hidden="true" /> {text}
+    </span>
   )
 }
 
@@ -139,14 +198,14 @@ function offHours(phase: UsPhase | undefined, quote: Quote | undefined, futureQu
   return null
 }
 
-export function MarketKpi({ tile, quote, phase, futureQuote, stale }: { tile: MarketTile; quote: Quote | undefined; phase?: UsPhase; futureQuote?: Quote; stale?: boolean }) {
+export function MarketKpi({ tile, quote, phase, futureQuote, stale, children }: { tile: MarketTile; quote: Quote | undefined; phase?: UsPhase; futureQuote?: Quote; stale?: boolean; children?: ReactNode }) {
   const ch = quote && !stale ? dayChange(quote.price, quote.previousClose) : null
   const valueRef = usePriceFlash(quote?.price)
   const off = tile.future ? offHours(phase, quote, futureQuote) : null
   const offLabel = off ? (off.kind === 'pre' ? 'Pre-mercato' : off.kind === 'night' ? 'Notte' : 'Dopo la chiusura') : ''
   return (
     <div className="kpi">
-      <span className="kpi-label">{tile.name}</span>
+      <span className="kpi-label">{tile.flag && <Flag code={tile.flag} />}{tile.name}</span>
       <span className="kpi-value" ref={valueRef}>{quote ? formatTilePrice(quote.price, tile.decimals) : '—'}</span>
       <span className={`kpi-hint ${ch === null ? '' : ch >= 0 ? 'pos' : 'neg'}`}>{stale ? 'prezzo in arrivo' : ch === null ? 'in caricamento' : `${pct(ch)} oggi`}</span>
       {off && (
@@ -156,6 +215,7 @@ export function MarketKpi({ tile, quote, phase, futureQuote, stale }: { tile: Ma
           {off.fromFuture && <span> fut.</span>}
         </span>
       )}
+      {children}
     </div>
   )
 }

@@ -1049,3 +1049,12 @@ button.div-bar-col:hover { background: var(--surface-2); }
 .request-text { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .request-reply { margin: 4px 0 0; padding: 8px 10px; border-left: 3px solid var(--primary); background: var(--surface-2, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
 .request-admin .note-form { margin-top: 8px; }
+/* ── Bandiere accanto ai nomi degli indici (components/Flag.tsx) e pagina Asia del pannello Mercati ── */
+.flag { display: inline-block; width: 20px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 6px; flex: none; box-shadow: 0 0 0 1px rgb(0 0 0 / 14%); }
+:root[data-theme="dark"] .flag { box-shadow: 0 0 0 1px rgb(255 255 255 / 18%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .flag { box-shadow: 0 0 0 1px rgb(255 255 255 / 18%); } }
+.asia-state { display: flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--muted); font-size: .72rem; }
+.asia-state .session-dot { --s: var(--border); width: 7px; height: 7px; }
+.asia-state.open { color: var(--text); }
+.asia-state.open .session-dot { --s: var(--pos); }
+.asia-state.lunch .session-dot { --s: #d9a441; }
