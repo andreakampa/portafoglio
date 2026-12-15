@@ -113,6 +113,12 @@ export function closingMail(emails: string[], n: SiteNotice, appUrl: string) {
 export const exportFileName = (now: number) => `gruzzolo-miei-dati-${new Date(now).toISOString().slice(0, 10)}.json`
 
 /** Contenuto del file: tutto users/{uid} più due righe per capire cos'è. */
-export function exportPayload(email: string | null, data: unknown, now: number) {
-  return { esportatoIl: new Date(now).toISOString(), account: email, formato: 'Gruzzolo, copia completa dei dati (users/{uid})', dati: data ?? {} }
+export function exportPayload(email: string | null, data: unknown, now: number, requests: unknown = null) {
+  return {
+    esportatoIl: new Date(now).toISOString(),
+    account: email,
+    formato: 'Gruzzolo, copia completa dei dati (users/{uid}) e messaggi ad Andrea (requests/{uid})',
+    dati: data ?? {},
+    messaggiAdAndrea: requests ?? {},
+  }
 }

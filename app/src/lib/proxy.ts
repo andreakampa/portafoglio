@@ -9,6 +9,9 @@ export function proxyBase(hostname: string = globalThis.location?.hostname ?? ''
 
 export const PROXY = proxyBase()
 
+/** Logo di un titolo dal Worker (/logo): il browser non contatta siti terzi. Il simbolo si codifica, così / ? # non cambiano la richiesta. */
+export const logoUrl = (symbol: string, base = PROXY) => `${base}/logo?s=${encodeURIComponent(symbol)}`
+
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms))
 
 export async function proxiedJson<T>(url: string, timeoutMs = 10000): Promise<T> {

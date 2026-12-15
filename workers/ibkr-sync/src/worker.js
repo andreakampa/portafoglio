@@ -1,5 +1,6 @@
 // ibkr-sync — ogni mattina scarica il report Flex di IBKR e aggiorna il portafoglio su Firebase.
-// Ogni 15 minuti controlla anche le soglie di prezzo delle watchlist e manda le notifiche push.
+// Ogni 15 minuti controlla anche le soglie di prezzo delle watchlist e manda le notifiche push,
+// e avvisa gli amministratori se un invitato ha scritto con «Scrivi ad Andrea» (requests/).
 // Ogni notte salva una copia di sicurezza dei dati dell'amministratore in Cloudflare KV (binding BACKUPS).
 // Ogni ora nei giorni di borsa ricalcola la leva del conto IBKR e avvisa sul telefono se supera la soglia.
 // Nessun indirizzo pubblico: parte solo dal cron di Cloudflare (vedi wrangler.jsonc).
@@ -190,7 +191,7 @@ export function backupKeys(now = new Date()) {
 const SETTINGS_URL = '#/impostazioni'
 
 /** Notifica push agli amministratori (best effort: un errore qui non cambia l'esito della copia). */
-async function notifyAdmins(env, db, uids, title, body) {
+async function notifyAdmins(env, db, uids, title, body, tag = 'copia-sicurezza') {
   const vapid = { publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE, subject: 'https://miogruzzolo.pages.dev/' }
   if (!vapid.privateKey) return 0
   let sent = 0
@@ -198,7 +199,7 @@ async function notifyAdmins(env, db, uids, title, body) {
     const subs = Object.values((await db.get(`users/${uid}/settings/push`).catch(() => null)) ?? {})
     for (const sub of subs) {
       if (!sub?.endpoint) continue
-      const status = await sendPush(sub, { title, body, tag: 'copia-sicurezza', url: SETTINGS_URL }, vapid).catch(() => 0)
+      const status = await sendPush(sub, { title, body, tag, url: SETTINGS_URL }, vapid).catch(() => 0)
       if (status >= 200 && status < 300) sent++
     }
   }
@@ -206,6 +207,34 @@ async function notifyAdmins(env, db, uids, title, body) {
 }
 
 const adminUids = admins => Object.keys(admins ?? {}).filter(uid => admins[uid] === true && /^[A-Za-z0-9_-]{1,128}$/.test(uid))
+
+/**
+ * Messaggi nuovi da «Scrivi ad Andrea» (requests/{uid}/{id}): una notifica agli amministratori, senza il testo
+ * (resta nell'app). In requests_state/notified (leggibile solo dal Worker) l'ora dell'ultimo messaggio già segnalato.
+ * Restituisce quante richieste ha usato, per restare nel limite del giro.
+ */
+export async function checkRequests(env, db) {
+  let used = 1
+  let latest = 0
+  let open = 0
+  for (const list of Object.values((await db.get('requests')) ?? {})) {
+    for (const r of Object.values(list ?? {})) {
+      if (r && !r.reply && typeof r.at === 'number') { open++; latest = Math.max(latest, r.at) }
+    }
+  }
+  if (!open) return { used, sent: 0, open }
+  const seen = Number(await db.get('requests_state/notified')) || 0
+  used++
+  if (latest <= seen) return { used, sent: 0, open }
+  const uids = adminUids(await db.get('admins'))
+  used++
+  const body = open === 1 ? 'Un invitato ti ha scritto. Rispondi da Impostazioni.' : `${open} messaggi aspettano una risposta in Impostazioni.`
+  const sent = await notifyAdmins(env, db, uids, 'Nuovo messaggio per te', body, 'richieste').catch(() => 0)
+  used += uids.length * 3 // lettura delle iscrizioni e invii (stima larga)
+  await db.put('requests_state/notified', latest)
+  used++
+  return { used, sent, open }
+}
 
 export async function runBackup(env, now = new Date()) {
   const sa = env.EMULATOR === '1' ? null : JSON.parse(env.FIREBASE_SA)
@@ -365,6 +394,11 @@ export async function runAlerts(env) {
   const db = database(env, token)
   const vapid = { publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE, subject: 'https://miogruzzolo.pages.dev/' }
   const report = { users: 0, checked: 0, symbols: 0, hits: [], sent: 0, removed: 0, skipped: 0 }
+
+  // Prima i messaggi per Andrea: pochi passaggi, e un errore qui non ferma gli avvisi di prezzo.
+  const requests = await checkRequests(env, db).catch(e => ({ used: 3, sent: 0, error: e.message }))
+  used += requests.used
+  report.requests = requests
 
   const users = Object.keys((await db.get('users', 'shallow=true')) ?? {})
   const cursor = Number(await db.get('alerts_state/cursor')) || 0

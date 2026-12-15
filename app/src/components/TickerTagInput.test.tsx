@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TickerTagInput } from './TickerTagInput'
 
 vi.mock('../lib/proxy', () => ({
-  PROXY: '/__proxy',
+  logoUrl: (s: string) => `/__proxy/logo?s=${encodeURIComponent(s)}`,
   proxiedJson: vi.fn(async (url: string) => {
     const q = new URL(url).searchParams.get('q')
     if (q === 'zzz') throw new Error('offline')

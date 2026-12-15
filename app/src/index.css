@@ -1041,3 +1041,11 @@ button.div-bar-col:hover { background: var(--surface-2); }
 /* Piede della schermata di accesso: link all'informativa privacy. */
 .auth-foot { margin: 4px 0 0; text-align: center; }
 .auth-foot a { color: inherit; }
+
+/* Scrivi ad Andrea / Richieste ricevute (components/RequestsCards.tsx). */
+.request-list { margin-top: 12px; }
+.request-list li { align-items: flex-start; }
+.request-list li > div { min-width: 0; flex: 1; }
+.request-text { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.request-reply { margin: 4px 0 0; padding: 8px 10px; border-left: 3px solid var(--primary); background: var(--surface-2, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.request-admin .note-form { margin-top: 8px; }

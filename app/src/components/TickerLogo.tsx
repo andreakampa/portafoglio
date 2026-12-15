@@ -2,12 +2,10 @@
 // contatta siti terzi e l'indirizzo IP di chi usa Gruzzolo non arriva a loro. Se il logo non c'è (o offline),
 // un quadratino con le iniziali.
 import { useState } from 'react'
-import { PROXY } from '../lib/proxy'
+import { logoUrl } from '../lib/proxy'
 
 const COLORS = ['#2a7f5e', '#1a6fa0', '#7b4fa0', '#a05c1a', '#1a8a6a', '#6a3fa0', '#a03a3a', '#2a5fa0']
 const baseOf = (symbol: string) => symbol.split('.')[0]!.split('-')[0]!.toUpperCase()
-// Il simbolo finisce in un indirizzo: si codifica, così caratteri come / ? # non cambiano la richiesta.
-export const logoUrl = (symbol: string, base = PROXY) => `${base}/logo?s=${encodeURIComponent(symbol)}`
 
 export function TickerLogo({ symbol }: { symbol: string }) {
   const b = baseOf(symbol)

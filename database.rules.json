@@ -74,6 +74,32 @@
           }
         }
       }
+    },
+    "requests": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && !newData.exists() && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
+        "$id": {
+          ".write": "auth != null && ((auth.uid === $uid && !data.exists() && newData.exists() && root.child('members').child($uid).exists() && root.child('admins').child($uid).val() !== true) || (auth.uid === $uid && !newData.exists()) || (root.child('admins').child(auth.uid).val() === true && data.exists()))",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['text', 'at'])",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000 && (!data.exists() || data.val() === newData.val())"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && (data.exists() ? data.val() === newData.val() : newData.val() === now)"
+          },
+          "reply": {
+            ".validate": "root.child('admins').child(auth.uid).val() === true && newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"
+          },
+          "repliedAt": {
+            ".validate": "root.child('admins').child(auth.uid).val() === true && newData.isNumber() && newData.val() <= now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

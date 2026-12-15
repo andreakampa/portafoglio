@@ -18,6 +18,10 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     font locali (`@fontsource`, `font-src 'self'`). I loghi dei titoli passano dal Worker (`finance-proxy` `/logo?s=`, cache Cloudflare 30 giorni),
     così il browser non contatta financialmodelingprep, parqet, eodhd. Niente banner cookie: solo memoria tecnica (sessione, chiave, preferenze, PWA).
     Link «Privacy» sulla schermata di accesso; informativa con base giuridica, cookie e trasferimenti USA. Dopo l'unione va ripubblicato `finance-proxy`.
+    **Scrivi ad Andrea (15/12/2026, decisione di Andrea):** niente email personale nell'informativa; gli invitati scrivono da Impostazioni
+    (`components/RequestsCards.tsx`, `requests/{uid}/{id}` = text, at, reply, repliedAt; non cifrate, le legge l'admin), Andrea risponde dalla card
+    «Richieste ricevute». `checkRequests` in `ibkr-sync` (giro ogni 15 min) manda una notifica push agli admin senza il testo (`requests_state/notified`).
+    Le richieste spariscono con l'account e finiscono nell'export; non entrano nei backup. Dopo l'unione: `firebase deploy --only database` e ripubblicare `ibkr-sync`.
   - **Content Security Policy nella v2** (`app/src/security/csp.ts`, messa nella pagina solo alla build): ammessi solo il sito, Firebase,
     il proxy Cloudflare e i 3 siti dei loghi. Una nuova API o fonte di immagini va aggiunta lì, altrimenti il browser la blocca.
   - **Sito vecchio:** le 3 librerie da CDN (jsPDF, autotable, xlsx) hanno l'impronta `integrity`; cambiando versione va ricalcolata.

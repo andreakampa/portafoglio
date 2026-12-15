@@ -12,7 +12,8 @@ export function PrivacyText() {
       <h3>Chi gestisce il sito</h3>
       <p>
         Gruzzolo è un sito personale di Andrea, aperto gratis solo a chi riceve un suo invito. Non è un servizio commerciale,
-        non c'è pubblicità e i dati non vengono venduti né usati per altro. Per qualsiasi domanda o richiesta scrivi direttamente ad Andrea.
+        non c'è pubblicità e i dati non vengono venduti né usati per altro. Per qualsiasi domanda o richiesta usa <b>Impostazioni → Scrivi ad Andrea</b>:
+        ti risponde nell'app, senza bisogno di scambiarsi email.
       </p>
 
       <h3>Quali dati e chi può leggerli</h3>
@@ -23,6 +24,10 @@ export function PrivacyText() {
         </li>
         <li>
           <b>Email</b> e <b>data di iscrizione</b>: servono per l'accesso e per avvisarti (sospensione, chiusura del sito). Andrea le vede.
+        </li>
+        <li>
+          <b>Messaggi ad Andrea</b> (Impostazioni → Scrivi ad Andrea): non sono cifrati, perché sono scritti per lui; li legge solo Andrea.
+          Puoi eliminarli quando vuoi e spariscono con il tuo account.
         </li>
         <li>
           <b>Password</b>: la gestisce Google (Firebase Authentication). Nessuno la può leggere, nemmeno Andrea.
@@ -86,7 +91,7 @@ export function PrivacyText() {
         <li><b>Copia dei dati</b>: Impostazioni → Scarica i miei dati (file completo e leggibile).</li>
         <li><b>Correzione</b>: modifichi tutto direttamente nell'app.</li>
         <li><b>Cancellazione</b>: Impostazioni → Elimina il mio account.</li>
-        <li>Per tutto il resto scrivi ad Andrea. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</li>
+        <li>Per tutto il resto (per esempio sapere quali dati ci sono o opporti a un uso): Impostazioni → <b>Scrivi ad Andrea</b>. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</li>
       </ul>
 
       <h3>Chiave di recupero</h3>

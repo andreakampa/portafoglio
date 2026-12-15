@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { logoUrl, TickerLogo } from './TickerLogo'
+import { logoUrl } from '../lib/proxy'
+import { TickerLogo } from './TickerLogo'
 
 describe('TickerLogo', () => {
   it('chiede il logo al nostro Worker, mai a siti terzi', () => {
