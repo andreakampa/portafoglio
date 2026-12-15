@@ -1037,3 +1037,7 @@ button.div-bar-col:hover { background: var(--surface-2); }
 .session-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .session-legend li.on { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .session-pill.session-regular .session-dot { animation: none; } }
+
+/* Piede della schermata di accesso: link all'informativa privacy. */
+.auth-foot { margin: 4px 0 0; text-align: center; }
+.auth-foot a { color: inherit; }

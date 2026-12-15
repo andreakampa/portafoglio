@@ -2,7 +2,7 @@
 // qualcosa su dove stanno i dati (Firebase, Cloudflare) o su chi può leggerli. La stessa informativa, pubblica, è in
 // app/public/privacy.html (indirizzo richiesto da Google per la copia su Drive): se cambi qui, cambia anche lì.
 
-export const PRIVACY_UPDATED = '5 dicembre 2026'
+export const PRIVACY_UPDATED = '15 dicembre 2026'
 
 export function PrivacyText() {
   return (
@@ -47,7 +47,28 @@ export function PrivacyText() {
         <li>
           <b>Assistente AI</b>: solo se lo usi tu, con una chiave Gemini tua. Quello che scegli di mandare va a Google Gemini, senza passare da Andrea.
         </li>
+        <li>
+          <b>Nessun altro sito</b>: i caratteri sono sul sito stesso (niente Google Fonts) e i loghi dei titoli li scarica Cloudflare per conto
+          del sito, così il tuo browser non contatta siti terzi e il tuo indirizzo IP non arriva a loro.
+        </li>
+        <li>
+          Google e Cloudflare sono aziende statunitensi: eventuali trasferimenti fuori dall'Unione Europea sono coperti dal Data Privacy
+          Framework UE-USA e dalle clausole contrattuali standard della Commissione europea.
+        </li>
       </ul>
+
+      <h3>Perché e su quale base</h3>
+      <p>
+        I dati servono solo a farti usare Gruzzolo, il servizio che hai chiesto accettando l'invito (art. 6.1.b del GDPR), e a tenere il sito
+        sicuro (interesse legittimo, art. 6.1.f). Niente pubblicità, profilazione o decisioni automatiche.
+      </p>
+
+      <h3>Cookie</h3>
+      <p>
+        Gruzzolo <b>non usa cookie</b>, né statistiche, né pubblicità. Nel browser salva solo ciò che serve a funzionare: la sessione di accesso,
+        la chiave per aprire i tuoi dati cifrati, qualche preferenza di visualizzazione e la copia dell'app per aprirla anche senza rete.
+        Sono strumenti tecnici: per le linee guida del Garante privacy non richiedono consenso, per questo non c'è un banner.
+      </p>
 
       <h3>Per quanto tempo</h3>
       <ul>

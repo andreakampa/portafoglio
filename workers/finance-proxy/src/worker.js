@@ -1,6 +1,8 @@
 // finance-proxy — Cloudflare Worker di Gruzzolo.
 //   GET  /?url=<indirizzo>  proxy CORS, SOLO verso i domini in ALLOWED_HOSTS
 //   POST /chat              assistente AI (Gemini) con la chiave dell'utente (BYOK, mai salvata)
+//   GET  /logo?s=<simbolo>  logo del titolo preso qui dalle fonti in LOGO_SOURCES: così l'indirizzo IP di chi
+//                           usa Gruzzolo non arriva a siti terzi (privacy), il browser parla solo con noi
 // Entrambi rispondono solo alle pagine servite dai domini in ALLOWED_ORIGINS (niente localhost:
 // in locale la v2 passa dall'inoltro di Vite, vedi app/vite.config.ts) e hanno un limite di
 // richieste al minuto per indirizzo IP (binding PROXY_LIMIT e CHAT_LIMIT in wrangler.jsonc).
@@ -91,6 +93,58 @@ async function handleProxy(request, env, origin) {
   } catch (e) {
     return json(origin, M, { error: e.message }, 500);
   }
+}
+
+// ---- LOGHI DEI TITOLI ----
+
+// Fonti pubbliche provate in ordine (come faceva prima il browser in app/src/components/TickerLogo.tsx).
+export const LOGO_SOURCES = [
+  (s) => `https://financialmodelingprep.com/image-stock/${s}.png`,
+  (s) => `https://assets.parqet.com/logos/symbol/${s}?format=jpg`,
+  (s) => `https://eodhd.com/img/logos/US/${s}.png`,
+];
+const LOGO_MAX_BYTES = 300_000;
+// Un logo cambia di rado: un mese nella cache di Cloudflare e una settimana nel browser.
+const LOGO_CACHE = 'public, max-age=604800, s-maxage=2592000';
+
+// Le immagini (<img>) non mandano l'intestazione Origin: qui niente controllo dell'origine,
+// ma simbolo con forma fissa, solo immagini come risposta e lo stesso limite per IP del proxy.
+async function handleLogo(request, env) {
+  if (request.method !== 'GET') return new Response(null, { status: 405 });
+  const symbol = new URL(request.url).searchParams.get('s') || '';
+  if (!/^[A-Z0-9]{1,6}$/.test(symbol)) return new Response(null, { status: 400 });
+
+  const cache = globalThis.caches?.default;
+  const key = new Request(`https://logo.cache/${symbol}`);
+  const hit = cache && (await cache.match(key));
+  if (hit) return hit;
+  if (await overLimit(env.PROXY_LIMIT, request, 'PROXY_LIMIT')) return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
+
+  for (const source of LOGO_SOURCES) {
+    try {
+      const r = await fetch(source(symbol), { redirect: 'manual', signal: AbortSignal.timeout(8000) });
+      const type = r.headers.get('Content-Type') || '';
+      if (!r.ok || !/^image\/(png|jpeg|webp|gif)$/.test(type.split(';')[0].trim())) continue;
+      const body = await r.arrayBuffer();
+      if (body.byteLength < 100 || body.byteLength > LOGO_MAX_BYTES) continue;
+      const res = new Response(body, {
+        headers: {
+          'Content-Type': type,
+          'Cache-Control': LOGO_CACHE,
+          'X-Content-Type-Options': 'nosniff',
+          'Cross-Origin-Resource-Policy': 'cross-origin',
+        },
+      });
+      if (cache) await cache.put(key, res.clone()).catch(() => {});
+      return res;
+    } catch {
+      // fonte lenta o irraggiungibile: si prova la successiva
+    }
+  }
+  // Nessuna fonte: l'app mostra le iniziali. Si ricorda per un giorno per non richiedere di continuo.
+  const miss = new Response(null, { status: 404, headers: { 'Cache-Control': 'public, max-age=86400' } });
+  if (cache) await cache.put(key, miss.clone()).catch(() => {});
+  return miss;
 }
 
 // ---- AI CHAT (multiutente, BYOK) ----
@@ -202,6 +256,7 @@ export default {
     const origin = request.headers.get('Origin') || '';
     const { pathname } = new URL(request.url);
     if (pathname === '/chat') return handleChat(request, env, origin);
+    if (pathname === '/logo') return handleLogo(request, env);
     return handleProxy(request, env, origin);
   },
 };

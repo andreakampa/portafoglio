@@ -25,9 +25,16 @@ describe('Content Security Policy', () => {
     expect(connect).toContain('wss://*.europe-west1.firebasedatabase.app')
   })
 
-  it('permette i siti dei loghi usati da TickerLogo', () => {
+  it('prende i loghi solo dal nostro Worker, mai da siti terzi (privacy: l’IP non esce)', () => {
     const img = directive('img-src')
-    for (const host of ['financialmodelingprep.com', 'assets.parqet.com', 'eodhd.com']) expect(img).toContain(`https://${host}`)
+    expect(img).toContain('https://finance-proxy.andrea-kampa.workers.dev')
+    for (const host of ['financialmodelingprep.com', 'assets.parqet.com', 'eodhd.com']) expect(img).not.toContain(host)
+  })
+
+  it('non ammette caratteri da altri siti né servizi di Google Fonts o di statistiche', () => {
+    expect(directive('font-src')).toBe("font-src 'self'")
+    const all = Object.values(CSP_DIRECTIVES).flat().join(' ')
+    for (const host of ['fonts.googleapis.com', 'fonts.gstatic.com', 'google-analytics.com', 'googletagmanager.com']) expect(all).not.toContain(host)
   })
 })
 
