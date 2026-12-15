@@ -28,14 +28,17 @@ export function vixStatus(v: number): { key: 'good' | 'warning' | 'critical'; la
  * Un riquadro del pannello Mercati: simbolo Yahoo, nome e cifre decimali del prezzo.
  * `future`: il future che anticipa l'indice fuori orario (pre e post mercato).
  */
-export interface MarketTile { symbol: string; name: string; decimals: number; future?: string }
+export interface MarketTile { symbol: string; name: string; decimals: number; future?: string; flag?: FlagCode }
+
+/** Bandiera del paese della borsa (disegnata, perché su Windows le emoji delle bandiere non si vedono). */
+export type FlagCode = 'US' | 'JP' | 'HK' | 'CN' | 'KR'
 
 /** Indici azionari e di volatilità (prima riga del pannello). */
 export const INDEX_TILES: MarketTile[] = [
-  { symbol: '^NDX', name: 'Nasdaq 100', decimals: 2, future: 'NQ=F' },
-  { symbol: '^GSPC', name: 'S&P 500', decimals: 2, future: 'ES=F' },
-  { symbol: '^VIX', name: 'VIX', decimals: 2 },
-  { symbol: '^VXN', name: 'VXN', decimals: 2 },
+  { symbol: '^NDX', name: 'Nasdaq 100', decimals: 2, future: 'NQ=F', flag: 'US' },
+  { symbol: '^GSPC', name: 'S&P 500', decimals: 2, future: 'ES=F', flag: 'US' },
+  { symbol: '^VIX', name: 'VIX', decimals: 2, flag: 'US' },
+  { symbol: '^VXN', name: 'VXN', decimals: 2, flag: 'US' },
 ]
 
 /** Cambio euro/dollaro e crypto (in dollari), quotati 24 ore su 24 o quasi. */
@@ -57,10 +60,10 @@ export function dayChange(price: number, previousClose: number | null | undefine
 
 /** Futures principali delle borse USA (seconda pagina del pannello): anticipano l'apertura. */
 export const FUTURES_TILES: MarketTile[] = [
-  { symbol: 'ES=F', name: 'S&P 500 fut.', decimals: 2 },
-  { symbol: 'NQ=F', name: 'Nasdaq 100 fut.', decimals: 2 },
-  { symbol: 'YM=F', name: 'Dow Jones fut.', decimals: 0 },
-  { symbol: 'RTY=F', name: 'Russell 2000 fut.', decimals: 2 },
+  { symbol: 'ES=F', name: 'S&P 500 fut.', decimals: 2, flag: 'US' },
+  { symbol: 'NQ=F', name: 'Nasdaq 100 fut.', decimals: 2, flag: 'US' },
+  { symbol: 'YM=F', name: 'Dow Jones fut.', decimals: 0, flag: 'US' },
+  { symbol: 'RTY=F', name: 'Russell 2000 fut.', decimals: 2, flag: 'US' },
 ]
 
 /**
@@ -119,4 +122,53 @@ export const FUTURES_STALE_MS = 20 * 60 * 1000
 export function futureStale(quoteTimeMs: number, now: Date): boolean {
   if (!quoteTimeMs || !futuresOpen(now)) return false
   return now.getTime() - quoteTimeMs > FUTURES_STALE_MS
+}
+
+/**
+ * Borse asiatiche (terza pagina del pannello Mercati): si muovono durante la notte italiana.
+ * Indici (non futures): quando in Italia è mattina la seduta è chiusa o quasi, e l'indice dice com'è andata la notte.
+ * `utcOffset`: ore rispetto a UTC (Giappone, Corea, Cina e Hong Kong non hanno l'ora legale).
+ * `sessions`: orari di negoziazione in ora locale, in minuti dalla mezzanotte (la pausa pranzo è il buco fra due sessioni).
+ */
+export interface AsiaTile extends MarketTile { city: string; utcOffset: number; sessions: [number, number][] }
+const hm = (h: number, m = 0) => h * 60 + m
+export const ASIA_TILES: AsiaTile[] = [
+  { symbol: '^N225', name: 'Nikkei 225', decimals: 2, flag: 'JP', city: 'Tokyo', utcOffset: 9, sessions: [[hm(9), hm(11, 30)], [hm(12, 30), hm(15, 30)]] },
+  { symbol: '^HSI', name: 'Hang Seng', decimals: 2, flag: 'HK', city: 'Hong Kong', utcOffset: 8, sessions: [[hm(9, 30), hm(12)], [hm(13), hm(16)]] },
+  { symbol: '000001.SS', name: 'Shanghai', decimals: 2, flag: 'CN', city: 'Shanghai', utcOffset: 8, sessions: [[hm(9, 30), hm(11, 30)], [hm(13), hm(15)]] },
+  { symbol: '^KS11', name: 'Kospi', decimals: 2, flag: 'KR', city: 'Seul', utcOffset: 9, sessions: [[hm(9), hm(15, 30)]] },
+]
+
+/**
+ * Stato di una borsa asiatica adesso:
+ * - `open`: seduta in corso, `at` = fine della seduta (o inizio della pausa pranzo);
+ * - `lunch`: pausa pranzo, `at` = ripresa;
+ * - `before`: giorno di borsa non ancora iniziato, `at` = apertura;
+ * - `after`: seduta di oggi finita, `at` = chiusura;
+ * - `weekend`: sabato o domenica (ora locale);
+ * - `holiday`: giorno feriale ma l'ultimo prezzo non è di oggi a più di 30 minuti dall'apertura (festività locale).
+ */
+export type AsiaStateKind = 'open' | 'lunch' | 'before' | 'after' | 'weekend' | 'holiday'
+export interface AsiaState { kind: AsiaStateKind; at?: Date }
+export function asiaMarketState(tile: AsiaTile, now: Date, quoteTimeMs?: number): AsiaState {
+  const offMs = tile.utcOffset * 3600 * 1000
+  const local = new Date(now.getTime() + offMs) // campi UTC = ora locale della borsa
+  const day = local.getUTCDay()
+  if (day === 0 || day === 6) return { kind: 'weekend' }
+  const min = local.getUTCHours() * 60 + local.getUTCMinutes()
+  const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offMs
+  const at = (m: number) => new Date(midnight + m * 60 * 1000)
+  const first = tile.sessions[0]![0]
+  const last = tile.sessions.at(-1)![1]
+  if (min < first) return { kind: 'before', at: at(first) }
+  // Festività: a borsa (teoricamente) aperta da più di 30 minuti, l'ultimo prezzo è di un altro giorno.
+  if (quoteTimeMs && min >= first + 30) {
+    const qDay = new Date(quoteTimeMs + offMs).toISOString().slice(0, 10)
+    if (qDay !== local.toISOString().slice(0, 10)) return { kind: 'holiday' }
+  }
+  if (min >= last) return { kind: 'after', at: at(last) }
+  const open = tile.sessions.find(([a, b]) => min >= a && min < b)
+  if (open) return { kind: 'open', at: at(open[1]) }
+  const next = tile.sessions.find(([a]) => a > min)!
+  return { kind: 'lunch', at: at(next[0]) }
 }
