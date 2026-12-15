@@ -21,8 +21,9 @@ export const CSP_DIRECTIVES: Record<string, string[]> = {
   'script-src': ["'self'", `https://${FIREBASE_DB_NODES}`, 'http://127.0.0.1:9000'],
   'style-src': ["'self'"],
   'font-src': ["'self'"],
-  // Loghi dei titoli (components/TickerLogo.tsx); data:/blob: per immagini generate nella pagina.
-  'img-src': ["'self'", 'data:', 'blob:', 'https://financialmodelingprep.com', 'https://assets.parqet.com', 'https://eodhd.com'],
+  // Loghi dei titoli dal nostro Worker (components/TickerLogo.tsx), mai direttamente da siti terzi;
+  // data:/blob: per immagini generate nella pagina.
+  'img-src': ["'self'", 'data:', 'blob:', 'https://finance-proxy.andrea-kampa.workers.dev'],
   'connect-src': [
     "'self'",
     // Proxy Cloudflare (lib/proxy.ts): prezzi, cambi, Banca d'Italia, assistente.

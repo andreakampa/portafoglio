@@ -162,6 +162,11 @@ export function LoginScreen({ mode: initial = 'login' }: { mode?: Mode }) {
             Esci
           </button>
         )}
+
+        {/* Sempre visibile, anche prima di accedere: chi arriva sul sito deve poter leggere l'informativa. */}
+        <p className="auth-foot small muted">
+          <a href={`${import.meta.env.BASE_URL}privacy.html`}>Privacy</a> · Niente cookie né statistiche
+        </p>
       </form>
     </main>
   )

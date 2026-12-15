@@ -2,7 +2,7 @@
 // Si lancia con npm run test:workers (insieme agli altri test dei Worker).
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
-import { BACKUP_DAILY_TTL, BACKUP_MONTHLY_TTL, backupKeys, runAlerts, runBackup, runLeverage, sync } from '../ibkr-sync/src/worker.js'
+import { BACKUP_DAILY_TTL, BACKUP_MONTHLY_TTL, backupKeys, checkRequests, runAlerts, runBackup, runLeverage, sync } from '../ibkr-sync/src/worker.js'
 
 const env = { EMULATOR: '1', DB_URL: 'http://db.test', UID: 'u1', PORTFOLIO_ID: 'P1', IBKR_TOKEN: 't', IBKR_QUERY_ID: 'q' }
 const realFetch = globalThis.fetch
@@ -226,5 +226,43 @@ describe('ibkr-sync: notifiche della leva', () => {
     const r = await runLeverage(env)
     assert.equal(r.skipped, 'spento')
     assert.equal(r.refreshed, 0)
+  })
+})
+
+describe('ibkr-sync: messaggi da «Scrivi ad Andrea»', () => {
+  // Database finto: get/put su un oggetto con percorsi come chiavi; notifiche push contate da sendPush finto non serve:
+  // senza VAPID_PRIVATE notifyAdmins non manda nulla, qui si controlla solo quando decide di avvisare.
+  const fakeDb = (data) => {
+    const writes = []
+    return {
+      writes,
+      async get(p) { return data[p] ?? null },
+      async put(p, v) { writes.push([p, v]); data[p] = v },
+    }
+  }
+
+  it('nessun messaggio aperto: una sola lettura, nessuna notifica', async () => {
+    const db = fakeDb({ requests: { u1: { r1: { text: 'ciao', at: 5, reply: 'ok' } } } })
+    const r = await checkRequests({}, db)
+    assert.deepEqual(r, { used: 1, sent: 0, open: 0 })
+    assert.equal(db.writes.length, 0)
+  })
+
+  it('messaggio nuovo: segna l\'ora dell\'ultimo e al giro dopo non riavvisa', async () => {
+    const data = { admins: { a1: true }, requests: { u1: { r1: { text: 'ciao', at: 100 } }, u2: { r2: { text: 'altro', at: 200 } } } }
+    const db = fakeDb(data)
+    const first = await checkRequests({}, db)
+    assert.equal(first.open, 2)
+    assert.deepEqual(db.writes, [['requests_state/notified', 200]])
+    const again = await checkRequests({}, db)
+    assert.equal(db.writes.length, 1, 'nessuna nuova scrittura')
+    assert.equal(again.used, 2)
+  })
+
+  it('un messaggio arrivato dopo riavvisa', async () => {
+    const data = { admins: { a1: true }, 'requests_state/notified': 200, requests: { u1: { r1: { text: 'nuovo', at: 300 } } } }
+    const db = fakeDb(data)
+    await checkRequests({}, db)
+    assert.deepEqual(db.writes, [['requests_state/notified', 300]])
   })
 })

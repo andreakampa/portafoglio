@@ -7,6 +7,7 @@ import { InvitesCard, PortfoliosCard } from '../components/PortfolioAdmin'
 import { MembersCard, MyDataCard } from '../components/AccountLifecycle'
 import { PrivacyText } from '../components/PrivacyText'
 import { BackupCard } from '../components/BackupCard'
+import { ContactCard, RequestsAdminCard } from '../components/RequestsCards'
 
 export function Settings() {
   const { signOut } = useAuth()
@@ -40,7 +41,9 @@ export function Settings() {
       <PortfoliosCard />
       {isAdmin && <InvitesCard />}
       {isAdmin && <MembersCard />}
+      {isAdmin && <RequestsAdminCard />}
       <MyDataCard />
+      {!isAdmin && <ContactCard />}
       {isAdmin && <BackupCard />}
       <CacheCard />
       <details className="card privacy-box">

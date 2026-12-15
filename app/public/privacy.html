@@ -10,17 +10,20 @@
 <body>
   <!-- Stessa informativa dell'app (src/components/PrivacyText.tsx): se cambi qui, cambia anche lì. -->
   <h1>Gruzzolo · Informativa privacy</h1>
-  <p class="muted">Aggiornata il 5 dicembre 2026.</p>
+  <p class="muted">Aggiornata il 15 dicembre 2026.</p>
 
   <h2>Chi gestisce il sito</h2>
   <p>Gruzzolo è un sito personale di Andrea, aperto gratis solo a chi riceve un suo invito. Non è un servizio commerciale,
-    non c'è pubblicità e i dati non vengono venduti né usati per altro. Per qualsiasi domanda o richiesta scrivi direttamente ad Andrea.</p>
+    non c'è pubblicità e i dati non vengono venduti né usati per altro. Per qualsiasi domanda o richiesta usa <b>Impostazioni → Scrivi ad Andrea</b>:
+    ti risponde nell'app, senza bisogno di scambiarsi email. Chi non ha un account non ha dati in Gruzzolo, a parte i dati tecnici delle visite descritti qui sotto.</p>
 
   <h2>Quali dati e chi può leggerli</h2>
   <ul>
     <li><b>Portafogli, movimenti, prezzi di carico, fiscale, note, piani PAC e impostazioni</b>: vengono <b>cifrati sul tuo dispositivo</b> prima
       di partire. Sul server arrivano illeggibili e si aprono solo con la tua chiave, che nasce dalla tua password. Né Andrea né Google possono leggerli.</li>
     <li><b>Email</b> e <b>data di iscrizione</b>: servono per l'accesso e per avvisarti (sospensione, chiusura del sito). Andrea le vede.</li>
+    <li><b>Messaggi ad Andrea</b> (Impostazioni → Scrivi ad Andrea): non sono cifrati, perché sono scritti per lui; li legge solo Andrea.
+      Puoi eliminarli quando vuoi e spariscono con il tuo account.</li>
     <li><b>Password</b>: la gestisce Google (Firebase Authentication). Nessuno la può leggere, nemmeno Andrea.</li>
     <li><b>Watchlist e soglie degli avvisi</b> e l'iscrizione alle notifiche del dispositivo: restano leggibili, perché un programma sul server
       deve controllarle ogni 15 minuti per mandarti le notifiche anche ad app chiusa. Non contengono quantità né importi.</li>
@@ -34,7 +37,20 @@
       controllo delle soglie per le notifiche.</li>
     <li><b>Copie di sicurezza</b> (su Cloudflare e, una volta al mese e cifrate, sul Google Drive di Andrea): contengono <b>solo i dati di Andrea</b>, non quelli degli invitati.</li>
     <li><b>Assistente AI</b>: solo se lo usi tu, con una chiave Gemini tua. Quello che scegli di mandare va a Google Gemini, senza passare da Andrea.</li>
+    <li><b>Nessun altro sito</b>: i caratteri sono sul sito stesso (niente Google Fonts) e i loghi dei titoli li scarica Cloudflare per conto
+      del sito, così il tuo browser non contatta siti terzi e il tuo indirizzo IP non arriva a loro.</li>
+    <li>Google e Cloudflare sono aziende statunitensi: eventuali trasferimenti fuori dall'Unione Europea sono coperti dal Data Privacy
+      Framework UE-USA e dalle clausole contrattuali standard della Commissione europea.</li>
   </ul>
+
+  <h2>Perché e su quale base</h2>
+  <p>I dati servono solo a farti usare Gruzzolo, il servizio che hai chiesto accettando l'invito (art. 6.1.b del GDPR), e a tenere il sito
+    sicuro (interesse legittimo, art. 6.1.f). Niente pubblicità, profilazione o decisioni automatiche.</p>
+
+  <h2>Cookie</h2>
+  <p>Gruzzolo <b>non usa cookie</b>, né statistiche, né pubblicità. Nel browser salva solo ciò che serve a funzionare: la sessione di accesso,
+    la chiave per aprire i tuoi dati cifrati, qualche preferenza di visualizzazione e la copia dell'app per aprirla anche senza rete.
+    Sono strumenti tecnici: per le linee guida del Garante privacy non richiedono consenso, per questo non c'è un banner.</p>
 
   <h2>Per quanto tempo</h2>
   <ul>
@@ -49,7 +65,7 @@
     <li><b>Copia dei dati</b>: Impostazioni → Scarica i miei dati (file completo e leggibile).</li>
     <li><b>Correzione</b>: modifichi tutto direttamente nell'app.</li>
     <li><b>Cancellazione</b>: Impostazioni → Elimina il mio account.</li>
-    <li>Per tutto il resto scrivi ad Andrea. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</li>
+    <li>Per tutto il resto (per esempio sapere quali dati ci sono o opporti a un uso): Impostazioni → <b>Scrivi ad Andrea</b>. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</li>
   </ul>
 
   <h2>Accesso a Google Drive</h2>

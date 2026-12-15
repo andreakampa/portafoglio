@@ -1038,6 +1038,17 @@ button.div-bar-col:hover { background: var(--surface-2); }
 .session-legend li.on { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .session-pill.session-regular .session-dot { animation: none; } }
 
+/* Piede della schermata di accesso: link all'informativa privacy. */
+.auth-foot { margin: 4px 0 0; text-align: center; }
+.auth-foot a { color: inherit; }
+
+/* Scrivi ad Andrea / Richieste ricevute (components/RequestsCards.tsx). */
+.request-list { margin-top: 12px; }
+.request-list li { align-items: flex-start; }
+.request-list li > div { min-width: 0; flex: 1; }
+.request-text { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.request-reply { margin: 4px 0 0; padding: 8px 10px; border-left: 3px solid var(--primary); background: var(--surface-2, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.request-admin .note-form { margin-top: 8px; }
 /* ── Bandiere accanto ai nomi degli indici (components/Flag.tsx) e pagina Asia del pannello Mercati ── */
 .flag { display: inline-block; width: 20px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 6px; flex: none; box-shadow: 0 0 0 1px rgb(0 0 0 / 14%); }
 :root[data-theme="dark"] .flag { box-shadow: 0 0 0 1px rgb(255 255 255 / 18%); }

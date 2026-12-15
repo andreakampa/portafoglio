@@ -21,9 +21,9 @@ export function useMyMember(): MemberInfo | null {
 }
 
 export async function downloadMyData(uid: string, email: string | null) {
-  const snap = await get(ref(db, `users/${uid}`))
+  const [snap, requests] = await Promise.all([get(ref(db, `users/${uid}`)), get(ref(db, `requests/${uid}`)).catch(() => null)])
   const now = Date.now()
-  const blob = new Blob([JSON.stringify(exportPayload(email, snap.val(), now), null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify(exportPayload(email, snap.val(), now, requests?.val()), null, 2)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = exportFileName(now)

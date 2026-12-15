@@ -139,6 +139,30 @@ await expect('admin non lo scrive', req(admin, 'PUT', 'backup_state', { at: 'x' 
 await expect('un membro non lo legge', req(anna, 'GET', 'backup_state'), false);
 await expect('non autenticati non lo leggono', req(null, 'GET', 'backup_state'), false);
 
+console.log('\nRichieste ad Andrea (modulo "Scrivi ad Andrea")');
+const TS = { '.sv': 'timestamp' };
+const rq = (text = 'Vorrei sapere quali dati avete') => ({ text, at: TS });
+await expect('anna scrive una richiesta', req(anna, 'PUT', `requests/${anna.uid}/r1`, rq()), true);
+await expect('anna rilegge le sue richieste', req(anna, 'GET', `requests/${anna.uid}`), true);
+await expect('anna non cambia il testo già mandato', req(anna, 'PUT', `requests/${anna.uid}/r1/text`, 'altro'), false);
+await expect('anna non si risponde da sola', req(anna, 'PATCH', `requests/${anna.uid}/r1`, { reply: 'ok', repliedAt: TS }), false);
+await expect('anna non scrive campi estranei', req(anna, 'PUT', `requests/${anna.uid}/r2`, { ...rq(), extra: 1 }), false);
+await expect('anna non scrive una data finta', req(anna, 'PUT', `requests/${anna.uid}/r2`, { text: 'ciao', at: 1 }), false);
+await expect('anna non scrive testi vuoti', req(anna, 'PUT', `requests/${anna.uid}/r2`, rq('')), false);
+await expect('anna non scrive testi troppo lunghi', req(anna, 'PUT', `requests/${anna.uid}/r2`, rq('x'.repeat(2001))), false);
+await expect('anna non scrive a nome di bruno', req(anna, 'PUT', `requests/${bruno.uid}/r1`, rq()), false);
+await expect('anna non legge le richieste degli altri', req(anna, 'GET', 'requests'), false);
+await expect('chi non è membro non scrive', req(carlo, 'PUT', `requests/${carlo.uid}/r1`, rq()), false);
+await expect('non autenticati non leggono', req(null, 'GET', `requests/${anna.uid}`), false);
+await expect('l\'admin non scrive richieste a se stesso', req(admin, 'PUT', `requests/${admin.uid}/r1`, rq()), false);
+await expect('admin legge tutte le richieste', req(admin, 'GET', 'requests'), true);
+await expect('admin risponde', req(admin, 'PATCH', `requests/${anna.uid}/r1`, { reply: 'Ecco la risposta', repliedAt: TS }), true);
+await expect('admin non cambia la domanda', req(admin, 'PUT', `requests/${anna.uid}/r1/text`, 'altro'), false);
+await expect('admin non crea richieste a nome di anna', req(admin, 'PUT', `requests/${anna.uid}/r9`, rq()), false);
+await expect('anna legge la risposta', req(anna, 'GET', `requests/${anna.uid}/r1/reply`), true);
+await expect('anna cancella una sua richiesta', req(anna, 'DELETE', `requests/${anna.uid}/r1`), true);
+await expect('anna ne scrive un\'altra', req(anna, 'PUT', `requests/${anna.uid}/r2`, rq()), true);
+
 console.log('\nSospensione e cancellazione');
 await req('owner', 'PUT', `users/${bruno.uid}/settings/x`, 1);
 await expect('un membro non si toglie la sospensione da solo', req(bruno, 'PUT', `members/${bruno.uid}/suspendedAt`, null), false);
@@ -151,7 +175,7 @@ await expect('admin non legge i dati di bruno', req(admin, 'GET', `users/${bruno
 await expect('admin non cancella prima dei 30 giorni', req(admin, 'DELETE', `users/${bruno.uid}`), false);
 await req('owner', 'PUT', `members/${bruno.uid}/deleteAfter`, Date.now() - 1000);
 await expect('admin non scrive i dati di bruno nemmeno dopo', req(admin, 'PUT', `users/${bruno.uid}/settings/x`, 3), false);
-await expect('admin cancella dati e membro a periodo finito', req(admin, 'PATCH', '', { [`users/${bruno.uid}`]: null, [`members/${bruno.uid}`]: null }), true);
+await expect('admin cancella dati, richieste e membro a periodo finito', req(admin, 'PATCH', '', { [`users/${bruno.uid}`]: null, [`members/${bruno.uid}`]: null, [`requests/${bruno.uid}`]: null }), true);
 await expect('bruno resta fuori', req(bruno, 'GET', `users/${bruno.uid}`), false);
 await expect('admin sospende anna', req(admin, 'PATCH', `members/${anna.uid}`, { suspendedAt: Date.now(), deleteAfter: Date.now() - 1000 }), true);
 await expect('admin riattiva anna', req(admin, 'PATCH', `members/${anna.uid}`, { suspendedAt: null, deleteAfter: null }), true);
@@ -164,7 +188,9 @@ await req('owner', 'PUT', `members/${dario.uid}`, { invite: 'DARI-OOOO-CODE', em
 await req('owner', 'PUT', `users/${dario.uid}/settings/x`, 1);
 await expect('anna non cancella i dati di dario', req(anna, 'PATCH', '', { [`users/${dario.uid}`]: null, [`members/${dario.uid}`]: null }), false);
 await expect('anna non cancella il members di dario', req(anna, 'DELETE', `members/${dario.uid}`), false);
-await expect('anna cancella i propri dati e il proprio members', req(anna, 'PATCH', '', { [`users/${anna.uid}`]: null, [`members/${anna.uid}`]: null }), true);
+await expect('anna non cancella le richieste di dario', req(anna, 'DELETE', `requests/${dario.uid}`), false);
+await expect('anna cancella i propri dati, le richieste e il proprio members', req(anna, 'PATCH', '', { [`users/${anna.uid}`]: null, [`members/${anna.uid}`]: null, [`requests/${anna.uid}`]: null }), true);
+await expect('le richieste di anna sono sparite', req('owner', 'GET', `requests/${anna.uid}`).then(r => ({ status: r.data === null ? 200 : 500 })), true);
 await expect('anna poi non legge più nulla', req(anna, 'GET', `users/${anna.uid}`), false);
 await expect('anche sospeso si può cancellare da solo', req(dario, 'PATCH', '', { [`users/${dario.uid}`]: null, [`members/${dario.uid}`]: null }), true);
 

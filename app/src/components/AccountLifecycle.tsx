@@ -64,11 +64,11 @@ export function MyDataCard() {
     }
     try {
       // Una sola scrittura: dati e iscrizione spariscono insieme. Poi l'account di accesso.
-      await update(ref(db), { [`users/${user.uid}`]: null, [`members/${user.uid}`]: null })
+      await update(ref(db), { [`users/${user.uid}`]: null, [`members/${user.uid}`]: null, [`requests/${user.uid}`]: null })
       await forgetDeviceKeys()
       await deleteUser(user)
     } catch {
-      setError('Cancellazione non riuscita: riprova o scrivi ad Andrea.')
+      setError('Cancellazione non riuscita: riprova o usa «Scrivi ad Andrea» qui sotto.')
       setBusy(false)
     }
   }
@@ -84,7 +84,7 @@ export function MyDataCard() {
         <p><button type="button" className="linklike neg" onClick={() => setDeleting(true)}>Elimina il mio account</button></p>
       ) : (
         <form className="note-form" onSubmit={deleteAccount}>
-          <p className="small"><b>Si cancella tutto subito e per sempre</b>: portafogli, movimenti, note e account. Prima scarica i tuoi dati se ti servono.</p>
+          <p className="small"><b>Si cancella tutto subito e per sempre</b>: portafogli, movimenti, note, messaggi ad Andrea e account. Prima scarica i tuoi dati se ti servono.</p>
           <label>Password, per conferma<input type="password" autoComplete="current-password" value={pwd} onChange={e => setPwd(e.target.value)} /></label>
           <p className="auth-error" role="alert">{error}</p>
           <div className="form-actions">
@@ -120,7 +120,7 @@ export function MembersCard() {
   const purge = async (uid: string, m: MemberInfo) => {
     if (!confirm(`Cancellare per sempre tutti i dati di ${m.email}? Non si può annullare.`)) return
     try {
-      await update(ref(db), { [`users/${uid}`]: null, [`members/${uid}`]: null })
+      await update(ref(db), { [`users/${uid}`]: null, [`members/${uid}`]: null, [`requests/${uid}`]: null })
       toast('Dati cancellati. Resta solo l\'account di accesso (email): si toglie da Firebase → Authentication.')
     } catch {
       toast('Cancellazione non riuscita')

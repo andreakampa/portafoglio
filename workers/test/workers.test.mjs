@@ -193,3 +193,48 @@ describe('finance-proxy: risposte di Gemini', () => {
     assert.equal((await r.json()).error, 'risposta_troppo_lunga')
   })
 })
+
+describe('finance-proxy: loghi dei titoli', () => {
+  const env = () => ({ PROXY_LIMIT: fakeLimiter(100), CHAT_LIMIT: fakeLimiter(100) })
+  const png = (status = 200, type = 'image/png') => new Response(new Uint8Array(500), { status, headers: { 'Content-Type': type } })
+  const logo = (s) => req(`${PROXY}/logo?s=${encodeURIComponent(s)}`)
+
+  it('prende il logo dalla prima fonte e lo restituisce come immagine', async () => {
+    globalThis.fetch = async (url) => { called.push(String(url)); return png() }
+    const r = await proxy.fetch(logo('AAPL'), env())
+    assert.equal(r.status, 200)
+    assert.equal(r.headers.get('Content-Type'), 'image/png')
+    assert.deepEqual(called, ['https://financialmodelingprep.com/image-stock/AAPL.png'])
+  })
+
+  it('passa alla fonte successiva se la prima non ha il logo o non manda un\'immagine', async () => {
+    const answers = [png(404), new Response('<html>', { headers: { 'Content-Type': 'text/html' } }), png(200, 'image/jpeg')]
+    globalThis.fetch = async (url) => { called.push(String(url)); return answers.shift() }
+    const r = await proxy.fetch(logo('ENI'), env())
+    assert.equal(r.status, 200)
+    assert.equal(r.headers.get('Content-Type'), 'image/jpeg')
+    assert.equal(called.length, 3)
+    assert.match(called[2], /^https:\/\/eodhd\.com\//)
+  })
+
+  it('risponde 404 se nessuna fonte ha il logo (l\'app mostra le iniziali)', async () => {
+    globalThis.fetch = async (url) => { called.push(String(url)); return png(404) }
+    const r = await proxy.fetch(logo('ZZZZ'), env())
+    assert.equal(r.status, 404)
+  })
+
+  for (const s of ['', 'aapl', 'TOOLONG1', '../X', 'A/B', 'https://evil.example']) {
+    it(`rifiuta il simbolo ${JSON.stringify(s)} senza contattare nessuno`, async () => {
+      const r = await proxy.fetch(logo(s), env())
+      assert.equal(r.status, 400)
+      assert.equal(called.length, 0)
+    })
+  }
+
+  it('rispetta il limite per IP', async () => {
+    globalThis.fetch = async () => png()
+    const e = { PROXY_LIMIT: fakeLimiter(1), CHAT_LIMIT: fakeLimiter(1) }
+    assert.equal((await proxy.fetch(logo('AAPL'), e)).status, 200)
+    assert.equal((await proxy.fetch(logo('MSFT'), e)).status, 429)
+  })
+})
