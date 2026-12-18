@@ -13,12 +13,13 @@
 //   PORTFOLIO_ID    portafoglio IBKR dentro portfolio_state
 //   VAPID_PRIVATE   chiave privata VAPID per le notifiche push (la pubblica è in VAPID_PUBLIC)
 //   BACKUP_KEY, GDRIVE_*  copia mensile cifrata su Google Drive (facoltativi, vedi src/drive.js)
-// Variabili: DB_URL; DRY_RUN = "1" per calcolare senza scrivere; EMULATOR = "1" per gli emulatori locali.
+// Variabili: DB_URL; IBKR_TOKEN_EXPIRES = scadenza del token (YYYY-MM-DD) se in app non ne è stata scritta una; DRY_RUN = "1" per calcolare senza scrivere; EMULATOR = "1" per gli emulatori locali.
 
 import { parseFlex } from '../../../app/src/domain/ibkr/flex.ts'
 import { applyFlexOrders } from '../../../app/src/domain/ibkr/sync.ts'
 import { alertText, checkAlerts, planQuotes, WORKER_SUBREQUESTS } from '../../../app/src/domain/watchlist.ts'
 import { checkLeverage, leverageNow, openSymbols } from '../../../app/src/domain/leverageAlerts.ts'
+import { EXPIRY_PUSH_DAYS, daysBetween, expiryText } from '../../../app/src/domain/ibkrFlexAccess.ts'
 import { parseYahoo } from '../../../app/src/lib/prices.ts'
 import { sendPush } from '../../../app/src/lib/webpush.ts'
 import { uploadMonthly } from './drive.js'
@@ -168,6 +169,27 @@ export async function sync(env, { xml } = {}) {
   }
   if (env.DRY_RUN !== '1') await db.put(`users/${env.UID}/ibkr_sync`, summary)
   return summary
+}
+
+// ── Scadenza del token IBKR ──────────────────────────────────────────────────
+// IBKR non dice quando scade il token: vale la data scritta in app (Impostazioni → Scarico automatico da IBKR,
+// users/{UID}/settings/ibkrFlex/tokenExpires), altrimenti la variabile IBKR_TOKEN_EXPIRES.
+// Ogni mattina la si copia in ibkr_sync/tokenExpires (per l'avviso in app) e, 30, 14, 7, 3, 1 giorni prima e il giorno stesso,
+// arriva una notifica sul telefono degli amministratori.
+export async function runTokenReminder(env, now = new Date()) {
+  const sa = env.EMULATOR === '1' ? null : JSON.parse(env.FIREBASE_SA)
+  const db = database(env, sa ? await accessToken(sa) : null)
+  const saved = await db.get(`users/${env.UID}/settings/ibkrFlex/tokenExpires`).catch(() => null)
+  const expires = [saved, env.IBKR_TOKEN_EXPIRES].find(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+  if (!expires) return { expires: null }
+  const days = daysBetween(now.toISOString().slice(0, 10), expires)
+  if (env.DRY_RUN !== '1') await db.patch(`users/${env.UID}/ibkr_sync`, { tokenExpires: expires })
+  let sent = 0
+  if (EXPIRY_PUSH_DAYS.includes(days)) {
+    const level = days < 0 ? 'expired' : 'soon'
+    sent = await notifyAdmins(env, db, adminUids(await db.get('admins')), 'Token IBKR in scadenza', `${expiryText({ level, days })} Rinnovalo da Impostazioni.`, 'token-ibkr').catch(() => 0)
+  }
+  return { expires, days, sent }
 }
 
 // ── Copia di sicurezza notturna ──────────────────────────────────────────────
@@ -486,7 +508,11 @@ export default {
           } catch {
             /* niente da fare */
           }
-        }),
+        })
+        // Dopo la sincronizzazione (che riscrive ibkr_sync): scadenza del token e avvisi.
+        .then(() => runTokenReminder(env))
+        .then(r => console.log(JSON.stringify({ token: r })))
+        .catch(e => console.error('Controllo scadenza token fallito:', e.message)),
     )
   },
   // Nessun accesso dall'esterno.

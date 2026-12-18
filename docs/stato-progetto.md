@@ -74,6 +74,17 @@ le regole italiane, note, margine e grafici. Da passare in futuro ad amici e par
     (progetto `miogruzzolo`, comando `cd app && npm ci && npm run build:gruzzolo`, cartella `app/dist`). Inviti ed email usano l'indirizzo da cui si usa l'app (`lib/site.ts`).
     Worker: `miogruzzolo.pages.dev` tra le origini ammesse; le notifiche aprono `#/watchlist` relativo. Servono: progetto Pages, dominio autorizzato in Firebase Auth, ripubblicare i 3 Worker.
     Passo 5 (export decifrato) incluso nel 3. Passo 6 fatto: informativa `components/PrivacyText.tsx` alla registrazione e in Impostazioni → Privacy.
+- **Scarico IBKR per gli invitati (18/12/2026, richiesta di Andrea):** card «Scarico automatico da IBKR» in Impostazioni (`components/IbkrFlexCard.tsx`).
+    L'invitato incolla token Flex e numero della query e sceglie il portafoglio; «Prova e collega» scarica subito e salva solo se IBKR risponde.
+    Config in `users/{uid}/settings/ibkrFlex` (token, queryId, portfolioId, tokenExpires = oggi + 1 anno), cifrata come il resto: Andrea non la legge.
+    Lo scarico lo fa l'app (`components/IbkrGuestRunner.tsx`): prima apertura del giorno dopo le 7, dopo un errore riprova dopo 3 ore; «Scarica ora» a mano.
+    Passa da `finance-proxy` `POST /flex` (un passo per chiamata, SendRequest/GetStatement; token nel corpo, niente salvato; limite `FLEX_LIMIT` 20/min per IP)
+    perché IBKR non accetta chiamate dal browser. Stesse regole di importazione del Worker (`applyFlexOrders`), esito cifrato in `ibkr_sync`.
+    Niente notifiche sulla leva per gli invitati (il server non legge i loro dati). Dopo l'unione va ripubblicato `finance-proxy`.
+    **Scadenza del token (anche per Andrea):** avviso in Panoramica e in Impostazioni da 30 giorni prima (`domain/ibkrFlexAccess.ts`).
+    Per Andrea `runTokenReminder` in `ibkr-sync` (dopo la sync delle 06:00 UTC) legge `settings/ibkrFlex/tokenExpires` o la variabile `IBKR_TOKEN_EXPIRES`
+    (wrangler.jsonc, 2027-12-18), la copia in `ibkr_sync/tokenExpires` e manda una notifica push 30, 14, 7, 3, 1 giorni prima e il giorno stesso.
+    Dopo il rinnovo Andrea preme «Ho rinnovato il token» (scadenza = oggi + 1 anno). Dopo l'unione va ripubblicato `ibkr-sync`.
 - **v2 online** su https://miogruzzolo.pages.dev (dal 26/11/2026; `/portafoglio/v2/` su GitHub Pages è stato tolto)
   - Login, registrazione con invito, PWA che si aggiorna da sola.
     **Aggiornamento dopo una pubblicazione (10/12/2026, `app/src/lib/swUpdate.ts`):** il service worker nuovo prende subito il controllo;

@@ -15,6 +15,8 @@ export interface SyncStatus {
   portfolioId?: string
   /** true = l'ultimo giro non ha scaricato nulla perché l'utente l'ha messa in pausa. */
   paused?: boolean
+  /** Scadenza del token di Andrea (YYYY-MM-DD), scritta dal Worker: vale se in Impostazioni non ce n'è una più recente. */
+  tokenExpires?: string
   /** Ultimo errore (resta finché una sincronizzazione non riesce di nuovo). */
   lastError?: { at: string; message: string }
 }
@@ -38,6 +40,7 @@ export function syncStatusFromDb(raw: unknown): SyncStatus | null {
     skipped: strings(r.skipped),
     portfolioId: typeof r.portfolioId === 'string' ? r.portfolioId : undefined,
     paused: r.paused === true || undefined,
+    tokenExpires: typeof r.tokenExpires === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.tokenExpires) ? r.tokenExpires : undefined,
     lastError: err && typeof err.message === 'string' ? { at: typeof err.at === 'string' ? err.at : '', message: err.message } : undefined,
   }
 }
@@ -45,6 +48,6 @@ export function syncStatusFromDb(raw: unknown): SyncStatus | null {
 /** Riassunto in una riga: "3 operazioni importate, 1 da controllare". */
 export function syncHeadline(s: SyncStatus): string {
   const imp = s.added.length === 1 ? '1 operazione importata' : `${s.added.length} operazioni importate`
-  const cash = s.cashAdded.length ? `, ${s.cashAdded.length} movimenti di cassa` : ''
+  const cash = s.cashAdded.length === 1 ? ', 1 movimento di cassa' : s.cashAdded.length ? `, ${s.cashAdded.length} movimenti di cassa` : ''
   return `${imp}${cash}, ${s.review.length} da controllare`
 }

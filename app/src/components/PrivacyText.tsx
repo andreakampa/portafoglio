@@ -2,7 +2,7 @@
 // qualcosa su dove stanno i dati (Firebase, Cloudflare) o su chi può leggerli. La stessa informativa, pubblica, è in
 // app/public/privacy.html (indirizzo richiesto da Google per la copia su Drive): se cambi qui, cambia anche lì.
 
-export const PRIVACY_UPDATED = '15 dicembre 2026'
+export const PRIVACY_UPDATED = '18 dicembre 2026'
 
 export function PrivacyText() {
   return (
@@ -51,6 +51,10 @@ export function PrivacyText() {
         </li>
         <li>
           <b>Assistente AI</b>: solo se lo usi tu, con una chiave Gemini tua. Quello che scegli di mandare va a Google Gemini, senza passare da Andrea.
+        </li>
+        <li>
+          <b>Scarico da IBKR</b>: solo se lo colleghi tu. Token e numero della Flex Query sono cifrati come il resto dei tuoi dati; la tua app li
+          manda a Interactive Brokers passando da Cloudflare (IBKR non accetta chiamate dirette dal browser), che inoltra senza salvare nulla.
         </li>
         <li>
           <b>Nessun altro sito</b>: i caratteri sono sul sito stesso (niente Google Fonts) e i loghi dei titoli li scarica Cloudflare per conto

@@ -238,3 +238,50 @@ describe('finance-proxy: loghi dei titoli', () => {
     assert.equal((await proxy.fetch(logo('MSFT'), e)).status, 429)
   })
 })
+
+describe('finance-proxy: report Flex di IBKR', () => {
+  const env = (n = 100) => ({ PROXY_LIMIT: fakeLimiter(100), CHAT_LIMIT: fakeLimiter(100), FLEX_LIMIT: fakeLimiter(n) })
+  const TOKEN = '123456789012345678901234'
+  const flex = (body, opts = {}) =>
+    req(`${PROXY}/flex`, { origin: SITE, method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, ...opts })
+
+  it('inoltra SendRequest e GetStatement solo a IBKR, col token nella richiesta verso IBKR', async () => {
+    globalThis.fetch = async (url) => {
+      called.push(String(url))
+      return new Response('<FlexStatementResponse><Status>Success</Status></FlexStatementResponse>', { status: 200 })
+    }
+    const r = await proxy.fetch(flex({ step: 'send', token: TOKEN, q: '987654' }), env())
+    assert.equal(r.status, 200)
+    assert.match(await r.text(), /Success/)
+    assert.equal(r.headers.get('Cache-Control'), 'no-store')
+    const u = new URL(called[0])
+    assert.equal(u.origin + u.pathname, 'https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService/SendRequest')
+    assert.equal(u.searchParams.get('t'), TOKEN)
+    assert.equal(u.searchParams.get('q'), '987654')
+    await proxy.fetch(flex({ step: 'get', token: TOKEN, q: '555' }), env())
+    assert.match(called[1], /\/GetStatement\?/)
+  })
+
+  it('rifiuta passi, token e numeri non validi senza contattare IBKR', async () => {
+    for (const body of [
+      { step: 'altro', token: TOKEN, q: '1' },
+      { step: 'send', token: 'corto', q: '1' },
+      { step: 'send', token: TOKEN, q: '1&x=2' },
+      { step: 'send', token: `${TOKEN}&q=1`, q: '1' },
+    ]) assert.equal((await proxy.fetch(flex(body), env())).status, 400)
+    assert.equal(called.length, 0)
+  })
+
+  it('rifiuta altre origini e GET', async () => {
+    assert.equal((await proxy.fetch(flex({ step: 'send', token: TOKEN, q: '1' }, { origin: 'https://evil.example' }), env())).status, 403)
+    assert.equal((await proxy.fetch(req(`${PROXY}/flex`, { origin: SITE }), env())).status, 405)
+    assert.equal(called.length, 0)
+  })
+
+  it('ha un limite suo per indirizzo IP', async () => {
+    const e = env(1)
+    assert.equal((await proxy.fetch(flex({ step: 'send', token: TOKEN, q: '1' }), e)).status, 200)
+    assert.equal((await proxy.fetch(flex({ step: 'send', token: TOKEN, q: '1' }), e)).status, 429)
+    assert.equal((await proxy.fetch(req(yahoo, { origin: SITE }), e)).status, 200)
+  })
+})

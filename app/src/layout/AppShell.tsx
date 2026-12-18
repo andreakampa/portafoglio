@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { AccountNotices } from '../components/AccountLifecycle'
 import { BonusRunner } from '../components/BonusRunner'
+import { IbkrGuestRunner } from '../components/IbkrGuestRunner'
 import { PacRunner } from '../components/PacRunner'
 import { CartFab } from '../components/SimCart'
 import { Toaster } from '../components/Toaster'
@@ -61,6 +62,7 @@ export function AppShell() {
         <PacRunner />
         <Toaster />
         <BonusRunner />
+        <IbkrGuestRunner />
         <Outlet />
         <CartFab />
       </main>

@@ -17,6 +17,8 @@
   "vars": {
     "DB_URL": "https://calcolo-pmc-default-rtdb.europe-west1.firebasedatabase.app",
     "DRY_RUN": "0",
+    // Scadenza del token Flex (rinnovato il 18/12/2026 con durata 1 anno). Quando lo si rinnova basta «Ho rinnovato il token» in app.
+    "IBKR_TOKEN_EXPIRES": "2027-12-18",
     // Chiave pubblica VAPID (la stessa di app/src/lib/push.ts); la privata è il secret VAPID_PRIVATE.
     "VAPID_PUBLIC": "BNjED-esOVkRhnhej3hrnRpV6ZXwY2yElOtxmO0rNgTOO23w4pKB4LCHzB-XN5AfdxRzggl-CO7GfjTnRHmq8fY"
   }
