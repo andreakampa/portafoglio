@@ -10,6 +10,8 @@
   // Largo per il proxy: al primo avvio la v2 scarica prezzi, storici, dividendi e cambi di tutti i titoli.
   "ratelimits": [
     { "name": "PROXY_LIMIT", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
-    { "name": "CHAT_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+    { "name": "CHAT_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    // Report Flex IBKR degli invitati: 1 richiesta + qualche attesa del report, una volta al giorno
+    { "name": "FLEX_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
   ]
 }

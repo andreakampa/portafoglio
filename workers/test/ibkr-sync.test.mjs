@@ -2,7 +2,7 @@
 // Si lancia con npm run test:workers (insieme agli altri test dei Worker).
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
-import { BACKUP_DAILY_TTL, BACKUP_MONTHLY_TTL, backupKeys, checkRequests, runAlerts, runBackup, runLeverage, sync } from '../ibkr-sync/src/worker.js'
+import { BACKUP_DAILY_TTL, BACKUP_MONTHLY_TTL, backupKeys, checkRequests, runAlerts, runBackup, runLeverage, runTokenReminder, sync } from '../ibkr-sync/src/worker.js'
 
 const env = { EMULATOR: '1', DB_URL: 'http://db.test', UID: 'u1', PORTFOLIO_ID: 'P1', IBKR_TOKEN: 't', IBKR_QUERY_ID: 'q' }
 const realFetch = globalThis.fetch
@@ -264,5 +264,51 @@ describe('ibkr-sync: messaggi da «Scrivi ad Andrea»', () => {
     const db = fakeDb(data)
     await checkRequests({}, db)
     assert.deepEqual(db.writes, [['requests_state/notified', 300]])
+  })
+})
+
+describe('ibkr-sync: scadenza del token IBKR', () => {
+  afterEach(() => { globalThis.fetch = realFetch })
+
+  function fakeDb(db) {
+    const writes = []
+    globalThis.fetch = async (url, init = {}) => {
+      const p = decodeURIComponent(new URL(String(url)).pathname).replace(/\.json$/, '').replace(/^\//, '')
+      if ((init.method ?? 'GET') !== 'GET') { writes.push({ path: p, method: init.method, body: JSON.parse(init.body) }); return new Response('{}') }
+      return new Response(JSON.stringify(db[p] ?? null))
+    }
+    return writes
+  }
+
+  it('senza data in app usa IBKR_TOKEN_EXPIRES e la copia in ibkr_sync con PATCH', async () => {
+    const writes = fakeDb({})
+    const r = await runTokenReminder({ ...env, IBKR_TOKEN_EXPIRES: '2027-12-18' }, new Date('2027-11-18T06:00:00Z'))
+    assert.deepEqual({ expires: r.expires, days: r.days }, { expires: '2027-12-18', days: 30 })
+    assert.deepEqual(writes, [{ path: 'users/u1/ibkr_sync', method: 'PATCH', body: { tokenExpires: '2027-12-18' } }])
+  })
+
+  it('la data scritta in app («Ho rinnovato il token») vince sulla variabile', async () => {
+    fakeDb({ 'users/u1/settings/ibkrFlex/tokenExpires': '2028-12-01' })
+    const r = await runTokenReminder({ ...env, IBKR_TOKEN_EXPIRES: '2027-12-18' }, new Date('2027-12-18T06:00:00Z'))
+    assert.equal(r.expires, '2028-12-01')
+  })
+
+  it('nei giorni di avviso prova a mandare la notifica agli amministratori', async () => {
+    const db = { admins: { u1: true }, 'users/u1/settings/push': { s1: { endpoint: 'https://push.example/x', keys: {} } } }
+    const reads = []
+    fakeDb(db)
+    const inner = globalThis.fetch
+    globalThis.fetch = async (url, init) => { reads.push(String(url)); return inner(url, init) }
+    await runTokenReminder({ ...env, IBKR_TOKEN_EXPIRES: '2027-12-18' }, new Date('2027-12-11T06:00:00Z')) // 7 giorni
+    assert.ok(reads.some(u => u.includes('/admins.json')))
+    reads.length = 0
+    await runTokenReminder({ ...env, IBKR_TOKEN_EXPIRES: '2027-12-18' }, new Date('2027-12-10T06:00:00Z')) // 8 giorni: niente
+    assert.ok(!reads.some(u => u.includes('/admins.json')))
+  })
+
+  it('senza nessuna data non fa nulla', async () => {
+    const writes = fakeDb({})
+    assert.deepEqual(await runTokenReminder(env), { expires: null })
+    assert.equal(writes.length, 0)
   })
 })

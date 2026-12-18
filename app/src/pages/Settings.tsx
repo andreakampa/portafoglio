@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { readTheme, saveTheme, type ThemePref } from '../lib/theme'
 import { CacheCard, PasswordCard } from '../components/AccountCards'
 import { InvitesCard, PortfoliosCard } from '../components/PortfolioAdmin'
+import { IbkrFlexCard } from '../components/IbkrFlexCard'
 import { MembersCard, MyDataCard } from '../components/AccountLifecycle'
 import { PrivacyText } from '../components/PrivacyText'
 import { BackupCard } from '../components/BackupCard'
@@ -39,6 +40,7 @@ export function Settings() {
         </div>
       </div>
       <PortfoliosCard />
+      <IbkrFlexCard />
       {isAdmin && <InvitesCard />}
       {isAdmin && <MembersCard />}
       {isAdmin && <RequestsAdminCard />}

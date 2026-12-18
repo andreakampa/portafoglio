@@ -1058,3 +1058,9 @@ button.div-bar-col:hover { background: var(--surface-2); }
 .asia-state.open { color: var(--text); }
 .asia-state.open .session-dot { --s: var(--pos); }
 .asia-state.lunch .session-dot { --s: #d9a441; }
+
+/* Scarico automatico da IBKR (Impostazioni) */
+.flex-howto { background: var(--surface-2); border-radius: 8px; padding: 8px 12px; font-size: .9rem; }
+.flex-howto summary { cursor: pointer; }
+.flex-howto ol { margin: 6px 0 0 18px; padding: 0; display: grid; gap: 4px; }
+.lock-note { background: rgb(47 194 122 / 10%); border: 1px solid rgb(47 194 122 / 35%); border-radius: 8px; padding: 8px 10px; margin: 0; }

@@ -1,6 +1,8 @@
 // finance-proxy — Cloudflare Worker di Gruzzolo.
 //   GET  /?url=<indirizzo>  proxy CORS, SOLO verso i domini in ALLOWED_HOSTS
 //   POST /chat              assistente AI (Gemini) con la chiave dell'utente (BYOK, mai salvata)
+//   POST /flex              report Flex di IBKR per un invitato: il token arriva nel corpo, si inoltra a IBKR e non si
+//                           salva né si scrive nei log (IBKR non accetta chiamate dirette dal browser)
 //   GET  /logo?s=<simbolo>  logo del titolo preso qui dalle fonti in LOGO_SOURCES: così l'indirizzo IP di chi
 //                           usa Gruzzolo non arriva a siti terzi (privacy), il browser parla solo con noi
 // Entrambi rispondono solo alle pagine servite dai domini in ALLOWED_ORIGINS (niente localhost:
@@ -147,6 +149,47 @@ async function handleLogo(request, env) {
   return miss;
 }
 
+// ---- REPORT FLEX DI IBKR (invitati) ----
+
+// Lo scarico dei dati IBKR degli invitati avviene nella loro app, perché solo lì si possono cifrare con la loro chiave.
+// Qui si fa solo da ponte: una chiamata alla volta (SendRequest o GetStatement), l'attesa fra le due la fa l'app.
+// Token e numeri non si salvano e non si scrivono nei log; la risposta di IBKR passa così com'è (XML).
+const IBKR_FLEX = 'https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService';
+const FLEX_MAX_BYTES = 8_000_000;
+
+async function handleFlex(request, env, origin) {
+  const M = 'POST, OPTIONS';
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin, M) });
+  if (await overLimit(env.FLEX_LIMIT, request, 'FLEX_LIMIT')) return tooMany(origin, M);
+  if (request.method !== 'POST') return json(origin, M, { error: 'metodo non consentito' }, 405);
+  if (!isAllowedOrigin(origin)) return json(origin, M, { error: 'origine non consentita' }, 403);
+
+  let p;
+  try { p = await request.json(); } catch { return json(origin, M, { error: 'JSON non valido' }, 400); }
+  const step = p?.step === 'send' ? 'SendRequest' : p?.step === 'get' ? 'GetStatement' : null;
+  const token = typeof p?.token === 'string' ? p.token.trim() : '';
+  const q = typeof p?.q === 'string' ? p.q.trim() : '';
+  if (!step) return json(origin, M, { error: 'passo non valido' }, 400);
+  if (!/^[A-Za-z0-9]{10,64}$/.test(token)) return json(origin, M, { error: 'token_non_valido' }, 400);
+  if (!/^[0-9]{1,20}$/.test(q)) return json(origin, M, { error: 'numero_non_valido' }, 400);
+
+  try {
+    const r = await fetch(`${IBKR_FLEX}/${step}?${new URLSearchParams({ t: token, q, v: '3' })}`, {
+      headers: { 'User-Agent': 'gruzzolo/1.0' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(25000),
+    });
+    const body = await r.text();
+    if (body.length > FLEX_MAX_BYTES) return json(origin, M, { error: 'report_troppo_grande' }, 502);
+    return new Response(body, {
+      status: r.ok ? 200 : 502,
+      headers: cors(origin, M, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' }),
+    });
+  } catch {
+    return json(origin, M, { error: 'ibkr_non_raggiungibile' }, 502);
+  }
+}
+
 // ---- AI CHAT (multiutente, BYOK) ----
 
 const SYSTEM_PROMPT = `Sei l'assistente di un tracker di portafoglio personale (investitore italiano).
@@ -256,6 +299,7 @@ export default {
     const origin = request.headers.get('Origin') || '';
     const { pathname } = new URL(request.url);
     if (pathname === '/chat') return handleChat(request, env, origin);
+    if (pathname === '/flex') return handleFlex(request, env, origin);
     if (pathname === '/logo') return handleLogo(request, env);
     return handleProxy(request, env, origin);
   },
